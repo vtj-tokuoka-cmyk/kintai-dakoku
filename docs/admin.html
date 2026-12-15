@@ -44,7 +44,11 @@
   .empty { color: #80868b; padding: 20px; text-align: center; }
   .scroll { overflow-x: auto; }
   #login { max-width: 400px; margin: 80px auto; text-align: center; }
-  #gbtn { display: flex; justify-content: center; margin: 20px 0 8px; min-height: 44px; }
+  .lgf { text-align: left; max-width: 280px; margin: 20px auto 8px; }
+  .lgf label { display: block; margin-bottom: 10px; color: #3c4043; }
+  .lgf input { display: block; width: 100%; margin-top: 4px; font-size: 16px; padding: 8px 10px; }
+  .lgf button { width: 100%; padding: 10px; background: #1a73e8; border-color: #1a73e8; color: #fff; font-weight: 600; }
+  .pinbox { font-size: 40px; font-weight: 800; letter-spacing: 8px; text-align: center; padding: 12px; border: 2px dashed #1a73e8; border-radius: 8px; margin: 12px 0; font-variant-numeric: tabular-nums; }
   .err { color: #c5221f; margin-top: 8px; min-height: 1.2em; }
   dialog { border: 1px solid #dfe1e5; border-radius: 8px; padding: 20px; width: min(480px, 92vw); }
   dialog::backdrop { background: rgba(32,33,36,.4); }
@@ -61,7 +65,7 @@
 
 <div id="login" class="panel">
   <h2 style="margin:0 0 4px;font-size:18px">勤怠打刻 管理画面</h2>
-  <div class="muted">管理者として登録された会社アカウントで入れます</div>
+  <div class="muted">設定シートの「管理者の社員ID」に入っている人が入れます</div>
   <div id="gbtn"></div>
   <div class="err" id="lgErr"></div>
 </div>
@@ -120,7 +124,7 @@
         <label><input type="checkbox" id="empShowRetired"> 退職者も表示</label>
       </div>
       <div class="scroll"><table id="empTbl"></table></div>
-      <div class="muted" style="margin-top:8px">打刻はここに登録したメールのGoogleアカウントで行います。社員IDは使い回しません。退職者は「退職」にするとログインできなくなります（記録は残ります）。</div>
+      <div class="muted" style="margin-top:8px">社員を追加すると6桁の暗証番号が1回だけ表示されます。本人に渡してください。忘れた・ロックされたときは「編集」→「暗証番号を再発行」（古い番号とログイン中のスマホは使えなくなります）。社員IDは使い回しません。「退職」にするとログインできなくなります（記録は残ります）。</div>
     </div>
   </section>
 
@@ -158,14 +162,39 @@
 <dialog id="dlgEmp">
   <h3 id="empTitle">社員</h3>
   <label>氏名</label><input id="eName">
-  <label>会社のメールアドレス（打刻のログインに使う）</label><input id="eMail" type="email" placeholder="vtj-xxxx@vietnamtrading.co.jp">
+  <label>メール（任意・連絡用）</label><input id="eMail" type="email">
   <label>ローマ字</label><input id="eRoma">
   <label>所属</label><input id="eDept">
   <label>状態</label><select id="eState"><option>在籍</option><option>退職</option></select>
   <label>メモ</label><input id="eMemo">
   <div class="err" id="empErr"></div>
-  <div class="acts"><button id="empClose">閉じる</button><button class="primary" id="empSave">保存</button></div>
+  <div class="acts"><button id="empPin" style="margin-right:auto">暗証番号を再発行</button><button id="empClose">閉じる</button><button class="primary" id="empSave">保存</button></div>
 </dialog>
+
+<!-- 暗証番号の表示（1回だけ） -->
+<dialog id="dlgPin">
+  <div id="pinSlip">
+    <h3>勤怠打刻 ログイン情報 / Thông tin đăng nhập</h3>
+    <div id="pinWho" style="font-size:16px;font-weight:600"></div>
+    <div class="muted" style="margin-top:8px">暗証番号 / Mã PIN</div>
+    <div class="pinbox" id="pinVal"></div>
+    <div style="font-size:13px;line-height:1.7">
+      スマホで次のページを開き、社員IDと暗証番号を入れてください。<br>
+      Mở trang dưới đây trên điện thoại, nhập mã nhân viên và mã PIN.<br>
+      <b id="pinUrl" style="word-break:break-all"></b><br>
+      暗証番号は人に教えないでください。/ Không cho người khác biết mã PIN.
+    </div>
+  </div>
+  <div class="muted" style="margin-top:12px;color:#c5221f">この番号はこの画面でしか見られません。閉じる前に本人へ渡すか印刷してください。</div>
+  <div class="acts"><button id="pinPrint">印刷</button><button class="primary" id="pinClose">閉じる</button></div>
+</dialog>
+<style>
+  @media print {
+    body > *:not(#dlgPin) { display: none !important; }
+    #dlgPin { position: static; border: 0; width: auto; }
+    #dlgPin .acts, #dlgPin > .muted { display: none; }
+  }
+</style>
 
 <div id="toast"></div>
 
@@ -192,15 +221,16 @@
   // ---------- ログイン ----------
   function showLogin() {
     $('login').style.display = '';
-    APP.googleButton($('gbtn'), function (idToken) {
+    APP.loginForm($('gbtn'), function (id, pin, done) {
       $('lgErr').textContent = '確認中…';
-      APP.api({ action: 'login', mode: 'admin', idToken: idToken }).then(function (r) {
-        if (!r.ok) { $('lgErr').textContent = errMsg(r); return; }
+      APP.api({ action: 'login', mode: 'admin', id: id, pin: pin }).then(function (r) {
+        done(r.ok);
+        if (!r.ok) { $('lgErr').textContent = APP.errOf(r)[0]; return; }
         state.token = r.token; state.name = r.name;
         sessionStorage.setItem(TOKEN, r.token); sessionStorage.setItem('dk_admin_name', r.name);
         $('lgErr').textContent = '';
         enter();
-      }).catch(function (e) { $('lgErr').textContent = e.message; });
+      }).catch(function (e) { done(false); $('lgErr').textContent = e.message; });
     });
   }
   function logout() { sessionStorage.removeItem(TOKEN); state.token = ''; location.reload(); }
@@ -400,10 +430,10 @@
   function renderEmployees() {
     var show = $('empShowRetired').checked;
     var list = state.employees.filter(function (e) { return show || e.state !== '退職'; });
-    $('empTbl').innerHTML = list.length ? '<thead><tr><th>社員ID</th><th>氏名</th><th>メール</th><th>ローマ字</th><th>所属</th><th>状態</th><th>メモ</th><th></th></tr></thead><tbody>' +
+    $('empTbl').innerHTML = list.length ? '<thead><tr><th>社員ID</th><th>氏名</th><th>ローマ字</th><th>所属</th><th>状態</th><th>暗証番号</th><th>メモ</th><th></th></tr></thead><tbody>' +
       list.map(function (e) {
-        return '<tr><td>' + esc(e.id) + '</td><td>' + esc(e.name) + '</td><td>' + esc(e.email) + '</td><td>' + esc(e.roma) + '</td><td>' + esc(e.dept) +
-          '</td><td>' + esc(e.state) + '</td><td>' + esc(e.memo) + '</td><td><button class="link" data-edit="' + esc(e.id) + '">編集</button></td></tr>';
+        return '<tr><td>' + esc(e.id) + '</td><td>' + esc(e.name) + '</td><td>' + esc(e.roma) + '</td><td>' + esc(e.dept) +
+          '</td><td>' + esc(e.state) + '</td><td>' + (e.locked ? '<span class="tag miss">ロック中</span>' : e.hasPin ? '設定済' : '<span class="tag miss">未発行</span>') + '</td><td>' + esc(e.memo) + '</td><td><button class="link" data-edit="' + esc(e.id) + '">編集</button></td></tr>';
       }).join('') + '</tbody>' : '<tr><td class="empty">社員が登録されていません。「社員を追加」から登録してください</td></tr>';
     $('empTbl').querySelectorAll('[data-edit]').forEach(function (b) {
       b.onclick = function () { openEmp(state.employees.filter(function (e) { return e.id === b.dataset.edit; })[0]); };
@@ -415,6 +445,7 @@
     $('eName').value = e ? e.name : ''; $('eMail').value = e ? e.email : ''; $('eRoma').value = e ? e.roma : '';
     $('eDept').value = e ? e.dept : ''; $('eState').value = e ? e.state : '在籍'; $('eMemo').value = e ? e.memo : '';
     $('eState').disabled = !e; $('empErr').textContent = '';
+    $('empPin').style.display = e ? '' : 'none';
     $('dlgEmp').showModal();
   }
   $('empAdd').onclick = function () { openEmp(null); };
@@ -423,10 +454,29 @@
     var e = { id: state.editEmp ? state.editEmp.id : '', name: $('eName').value, email: $('eMail').value, roma: $('eRoma').value,
       dept: $('eDept').value, state: $('eState').value, memo: $('eMemo').value };
     call('saveEmployee', { employee: e }).then(function (r) {
-      if (!r.ok) { $('empErr').textContent = errMsg(r) + (r.id ? '（' + r.id + '）' : ''); return; }
-      $('dlgEmp').close(); toast(r.id + ' を保存しました'); loadEmployees();
+      if (!r.ok) { $('empErr').textContent = errMsg(r); return; }
+      $('dlgEmp').close(); loadEmployees();
+      if (r.pin) showPin(r.id, e.name, r.pin); else toast(r.id + ' を保存しました');
     });
   };
+  $('empPin').onclick = function () {
+    var e = state.editEmp;
+    if (!confirm(e.id + ' ' + e.name + ' の暗証番号を新しくします。\n古い番号と、ログイン中のスマホは使えなくなります。よろしいですか？')) return;
+    call('issuePin', { id: e.id }).then(function (r) {
+      if (!r.ok) { $('empErr').textContent = errMsg(r); return; }
+      $('dlgEmp').close(); loadEmployees(); showPin(r.id, r.name, r.pin);
+    });
+  };
+
+  // 暗証番号は発行したこの画面でだけ見える（シートには暗号化したものしか残らない）
+  function showPin(id, name, pin) {
+    $('pinWho').textContent = id + '　' + name;
+    $('pinVal').textContent = pin;
+    $('pinUrl').textContent = location.href.replace(/admin\.html.*$/, '');
+    $('dlgPin').showModal();
+  }
+  $('pinClose').onclick = function () { $('dlgPin').close(); };
+  $('pinPrint').onclick = function () { window.print(); };
 
   // ---------- 設定 ----------
   var SET1 = [
@@ -435,8 +485,7 @@
     ['日付の切替時刻', 'number', '時。これより前の打刻は前日扱い']
   ];
   var SET2 = [
-    ['管理者メール', 'wide', 'カンマ区切り'], ['許可ドメイン', 'wide', 'このドメインのアカウントだけ使える'],
-    ['GoogleクライアントID', 'wide', 'config.js と同じ値']
+    ['管理者の社員ID', 'wide', 'カンマ区切り（例 E0001,E0005）']
   ];
   function field(k, i, v, prefix) {
     var id = prefix + i;

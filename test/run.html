@@ -18,52 +18,63 @@ function check(name, cond, info) {
 }
 function at(s) { window.__now = new Date(s + '+09:00').getTime(); } // 日本時間で時計を合わせる
 var api = window.MOCK_API;
-function login(mail, mode) { return api({ action: 'login', idToken: 'mock:' + mail, mode: mode }); }
+var PINS = {};
+function login(id, mode, pin) { return api({ action: 'login', id: id, pin: pin || PINS[id.toUpperCase()], mode: mode }); }
 
 try {
   at('2026-12-14T10:00:00');
   // ---- 初期設定 ----
-  setup();
+  var msg = setup();
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   check('setup で4シート作成', ['社員', '打刻記録', '設定', '操作ログ'].every(function (n) { return ss.getSheetByName(n); }));
-  check('クライアントID未設定ならログイン不可', login('admin@vietnamtrading.co.jp', 'admin').error === 'not_configured');
-  var set = ss.getSheetByName('設定');
-  var keys = set.getRange(2, 1, set.getLastRow() - 1, 1).getValues().map(function (r) { return r[0]; });
-  set.getRange(keys.indexOf('GoogleクライアントID') + 2, 2).setValue(window.__mockAud);
-  check('setup した人が管理者', set.getRange(keys.indexOf('管理者メール') + 2, 2).getValue() === 'admin@vietnamtrading.co.jp');
-  setup();
-  check('setup を2回実行しても設定は上書きしない', set.getRange(keys.indexOf('GoogleクライアントID') + 2, 2).getValue() === window.__mockAud);
+  var m0 = msg.match(/暗証番号「(\d{6})」/);
+  check('setup で管理者 E0001 と6桁の暗証番号ができる', !!m0, msg);
+  PINS.E0001 = m0 && m0[1];
+  var empSh = ss.getSheetByName('社員');
+  check('シートに暗証番号そのものは残らない', String(empSh.getRange(2, 9).getValue()).indexOf(PINS.E0001) < 0 && /^h1:/.test(empSh.getRange(2, 9).getValue()));
+  check('setup を2回実行しても管理者は増えない', /準備済み/.test(setup()) && empSh.getLastRow() === 2);
 
   // ---- 管理ログイン ----
-  check('不正なIDトークンは拒否', api({ action: 'login', idToken: 'garbage', mode: 'admin' }).error === 'google');
-  window.__mockAud = 'other-client';
-  check('別アプリ向けのトークン(aud違い)は拒否', login('admin@vietnamtrading.co.jp', 'admin').error === 'google');
-  window.__mockAud = 'test-client.apps.googleusercontent.com';
-  check('会社ドメイン以外は拒否', login('someone@gmail.com', 'admin').error === 'domain');
-  check('管理者でない人は管理ログイン不可', login('staff@vietnamtrading.co.jp', 'admin').error === 'forbidden');
-  var A = login('admin@vietnamtrading.co.jp', 'admin');
-  check('管理ログイン成功', A.ok && A.token, A);
+  check('暗証番号違いは拒否（あと4回）', (function (r) { return r.error === 'login_failed' && r.left === 4; })(login('E0001', 'admin', '000000')));
+  check('存在しない社員IDも同じエラー', login('E9999', 'admin', '123456').error === 'login_failed');
+  var A = login('e0001', 'admin');  // 小文字でも通る
+  check('管理ログイン成功（IDの大文字小文字は区別しない）', A.ok && A.token, A);
   var T = A.token;
   check('トークン改ざんは拒否', api({ action: 'employees', token: T.slice(0, -2) + 'xx' }).error === 'auth');
   check('トークンなしは拒否', api({ action: 'employees' }).error === 'auth');
 
   // ---- 社員 ----
-  check('メールなしの社員登録は拒否', api({ action: 'saveEmployee', token: T, employee: { name: 'X' } }).error === 'email_required');
-  var e1 = api({ action: 'saveEmployee', token: T, employee: { name: 'NGUYEN VAN AN', email: 'Nguyen@vietnamtrading.co.jp', dept: '本社' } });
-  var e2 = api({ action: 'saveEmployee', token: T, employee: { name: '山田 太郎', email: 'yamada@vietnamtrading.co.jp' } });
-  check('社員ID 採番 E0001/E0002', e1.id === 'E0001' && e2.id === 'E0002', [e1.id, e2.id]);
-  check('同じメールの在籍者は二重登録できない', api({ action: 'saveEmployee', token: T, employee: { name: 'Z', email: 'yamada@vietnamtrading.co.jp' } }).error === 'email_used');
-  api({ action: 'saveEmployee', token: T, employee: { id: 'E0002', name: '山田 太郎', email: 'yamada@vietnamtrading.co.jp', state: '退職' } });
-  var e3 = api({ action: 'saveEmployee', token: T, employee: { name: '佐藤 花子', email: 'sato@vietnamtrading.co.jp' } });
-  check('番号を使い回さない（退職者がいても次は E0003）', e3.id === 'E0003', e3.id);
+  check('氏名なしの社員登録は拒否', api({ action: 'saveEmployee', token: T, employee: { name: '' } }).error === 'name_required');
+  var e1 = api({ action: 'saveEmployee', token: T, employee: { name: 'NGUYEN VAN AN', dept: '本社' } });
+  var e2 = api({ action: 'saveEmployee', token: T, employee: { name: '山田 太郎' } });
+  check('社員ID 採番 E0002/E0003・暗証番号を1回だけ返す', e1.id === 'E0002' && e2.id === 'E0003' && /^\d{6}$/.test(e1.pin), [e1, e2]);
+  PINS.E0002 = e1.pin; PINS.E0003 = e2.pin;
+  check('社員一覧に暗証番号は出ない', JSON.stringify(api({ action: 'employees', token: T })).indexOf(e1.pin) < 0);
+  api({ action: 'saveEmployee', token: T, employee: { id: 'E0003', name: '山田 太郎', state: '退職' } });
+  var e3 = api({ action: 'saveEmployee', token: T, employee: { name: '佐藤 花子' } });
+  PINS.E0004 = e3.pin;
+  check('番号を使い回さない（退職者がいても次は E0004）', e3.id === 'E0004', e3.id);
+  check('自分を退職にはできない', api({ action: 'saveEmployee', token: T, employee: { id: 'E0001', name: '管理者', state: '退職' } }).error === 'self_admin');
 
   // ---- 社員ログイン ----
-  check('未登録の社員はログイン不可', login('nobody@vietnamtrading.co.jp').error === 'not_registered');
-  check('退職者はログイン不可', login('yamada@vietnamtrading.co.jp').error === 'retired');
-  var S1 = login('nguyen@vietnamtrading.co.jp'); // 大文字小文字の違いを吸収
-  check('社員ログイン（メールの大文字小文字は区別しない）', S1.ok && S1.name === 'NGUYEN VAN AN', S1);
-  var t1 = S1.token, t3 = login('sato@vietnamtrading.co.jp').token;
+  check('退職者はログイン不可', login('E0003').error === 'retired');
+  var S1 = login('E0002');
+  check('社員ログイン', S1.ok && S1.name === 'NGUYEN VAN AN', S1);
+  var t1 = S1.token, t3 = login('E0004').token;
+  check('社員は管理ログインできない', login('E0004', 'admin').error === 'forbidden');
   check('社員トークンでは管理APIを使えない', api({ action: 'month', token: t1, month: '2026-12' }).error === 'forbidden');
+
+  // ---- ロック ----
+  for (var k = 0; k < 4; k++) login('E0004', '', '999999');
+  var lk = login('E0004', '', '999999');
+  check('5回間違えると15分ロック', lk.error === 'locked' && lk.minutes === 15, lk);
+  check('ロック中は正しい番号でも入れない', login('E0004').error === 'locked');
+  check('ロック中も発行済みのスマホは使える', api({ action: 'me', token: t3 }).ok);
+  at('2026-12-14T10:16:00');
+  check('15分たてば入れる', login('E0004').ok);
+  check('成功すると失敗回数は0に戻る', login('E0004', '', '999999').left === 4);
+  login('E0004');
+  at('2026-12-14T10:00:00');
   var me = api({ action: 'me', token: t1 });
   check('me：未出勤', me.ok && me.working === false && me.recent.length === 0, me);
 
@@ -102,14 +113,14 @@ try {
 
   // ---- 集計・要対応 ----
   check('5日前の管理ログインは期限切れ', api({ action: 'month', token: T, month: '2026-12' }).error === 'auth');
-  T = login('admin@vietnamtrading.co.jp', 'admin').token;
+  T = login('E0001', 'admin').token;
   var mo = api({ action: 'month', token: T, month: '2026-12' });
   check('12月の記録は5件', mo.records.length === 5, mo.records.length);
   var miss = mo.records.filter(function (r) { return r.state === '退勤漏れ'; });
   check('退勤漏れ 1件（12/16）', miss.length === 1 && miss[0].date === '2026-12-16', miss);
   var mi = mo.records.filter(function (r) { return r.state === '出勤漏れ'; });
   check('出勤漏れ 1件（12/18・退勤18:30）', mi.length === 1 && mi[0].date === '2026-12-18' && mi[0].out === '2026-12-18 18:30', mi);
-  var night = mo.records.filter(function (r) { return r.empId === 'E0003'; })[0];
+  var night = mo.records.filter(function (r) { return r.empId === 'E0004'; })[0];
   check('夜勤の日付は 12/18', night.date === '2026-12-18', night);
 
   // ---- 修正 ----
@@ -117,14 +128,14 @@ try {
   check('退勤が出勤より前は拒否', api({ action: 'fix', token: T, id: miss[0].id, in: '2026-12-16 08:50', out: '2026-12-16 08:00', reason: 'x' }).error === 'time_order');
   var fx = api({ action: 'fix', token: T, id: miss[0].id, in: '2026-12-16 08:50', out: '2026-12-16 18:00', reason: '本人申告' });
   check('修正すると 修正済・実働8:00・残業0', fx.ok && fx.record.state === '修正済' && fx.record.work === 480 && fx.record.ot === 0, fx.record);
-  check('元の時刻と修正者が残る', fx.record.origIn === '2026-12-16 08:50' && fx.record.origOut === '' && fx.record.by === 'admin' && /本人申告/.test(fx.record.note), fx.record);
+  check('元の時刻と修正者が残る', fx.record.origIn === '2026-12-16 08:50' && fx.record.origOut === '' && fx.record.by === '管理者' && /本人申告/.test(fx.record.note), fx.record);
   var fx2 = api({ action: 'fix', token: T, id: miss[0].id, in: '2026-12-16 08:50', out: '2026-12-16 19:30', reason: '再修正' });
   check('2回目の修正でも「元の時刻」は最初のまま・残業1:30', fx2.record.origIn === '2026-12-16 08:50' && fx2.record.origOut === '' && fx2.record.ot === 90, fx2.record);
   var fx3 = api({ action: 'fix', token: T, id: mi[0].id, in: '2026-12-18 09:00', out: '2026-12-18 18:30', reason: '出勤押し忘れ' });
   check('出勤漏れを修正 → 実働8:30・残業0:30', fx3.ok && fx3.record.work === 510 && fx3.record.ot === 30, fx3.record);
 
   // ---- 手入力・取消 ----
-  check('手入力', api({ action: 'addRecord', token: T, empId: 'E0003', in: '2026-12-01 09:00', out: '2026-12-01 18:00', reason: '打刻忘れ' }).ok);
+  check('手入力', api({ action: 'addRecord', token: T, empId: 'E0004', in: '2026-12-01 09:00', out: '2026-12-01 18:00', reason: '打刻忘れ' }).ok);
   mo = api({ action: 'month', token: T, month: '2026-12' });
   var man = mo.records.filter(function (r) { return r.state === '手入力'; })[0];
   check('手入力の実働 8:00', man && man.work === 480, man);
@@ -138,19 +149,28 @@ try {
   at('2026-12-21T07:30:00'); api({ action: 'punch', token: t3, type: '出勤' });
   at('2026-12-21T16:30:00'); p = api({ action: 'punch', token: t3, type: '退勤' });
   check('7:30出勤→16:30退勤は始業9:00から数えて実働6:30', p.work === 390, p.work);
-  T = login('admin@vietnamtrading.co.jp', 'admin').token;
+  T = login('E0001', 'admin').token;
   api({ action: 'saveSettings', token: T, settings: { '始業前の出勤は始業から数える': 'いいえ' } });
   at('2026-12-22T07:30:00'); api({ action: 'punch', token: t3, type: '出勤' });
   at('2026-12-22T16:30:00'); p = api({ action: 'punch', token: t3, type: '退勤' });
   check('設定「いいえ」なら7:30から数えて実働8:00', p.work === 480, p.work);
-  T = login('admin@vietnamtrading.co.jp', 'admin').token;
-  check('自分を管理者から外す保存は拒否', api({ action: 'saveSettings', token: T, settings: { '管理者メール': 'x@vietnamtrading.co.jp' } }).error === 'self_admin');
-  check('管理者を追加', api({ action: 'saveSettings', token: T, settings: { '管理者メール': 'admin@vietnamtrading.co.jp, sato@vietnamtrading.co.jp' } }).ok);
-  check('追加した人は管理ログインできる', login('sato@vietnamtrading.co.jp', 'admin').ok);
+  T = login('E0001', 'admin').token;
+  check('自分を管理者から外す保存は拒否', api({ action: 'saveSettings', token: T, settings: { '管理者の社員ID': 'E0009' } }).error === 'self_admin');
+  check('管理者を追加', api({ action: 'saveSettings', token: T, settings: { '管理者の社員ID': 'e0001, E0004' } }).ok);
+  check('追加した人は管理ログインできる', login('E0004', 'admin').ok);
+
+  // ---- 暗証番号の再発行 ----
+  var old4 = PINS.E0004, oldTok = login('E0004').token;
+  var re = api({ action: 'issuePin', token: T, id: 'E0004' });
+  check('再発行で新しい6桁', re.ok && /^\d{6}$/.test(re.pin) && re.pin !== old4, re);
+  check('古い暗証番号は使えない', login('E0004', '', old4).error === 'login_failed');
+  check('ログイン中だったスマホも出し直し', api({ action: 'me', token: oldTok }).error === 'auth');
+  PINS.E0004 = re.pin; t3 = login('E0004').token;
+  check('新しい暗証番号で入れる', !!t3);
 
   // ---- 退職・期限 ----
-  T = login('admin@vietnamtrading.co.jp', 'admin').token;
-  api({ action: 'saveEmployee', token: T, employee: { id: 'E0001', name: 'NGUYEN VAN AN', email: 'nguyen@vietnamtrading.co.jp', state: '退職' } });
+  T = login('E0001', 'admin').token;
+  api({ action: 'saveEmployee', token: T, employee: { id: 'E0002', name: 'NGUYEN VAN AN', state: '退職' } });
   check('退職にすると、ログイン済みのスマホでも打刻できない', api({ action: 'punch', token: t1, type: '出勤' }).error === 'retired');
   at('2027-01-25T09:00:00');
   check('社員ログインは30日で切れる', api({ action: 'me', token: t3 }).error === 'auth');

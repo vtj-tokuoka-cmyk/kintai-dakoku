@@ -1,5 +1,5 @@
 // Apps Script のモック。gas/Code.gs をブラウザでそのまま動かす（テスト専用・本番では読み込まない）
-// /mock/ 経由で開いたページは、初回だけ setup()＋テスト用クライアントIDを自動で入れる
+// /mock/ 経由で開いたページは、初回だけ setup()＋デモ社員を自動で入れる
 (function () {
   // ---------- 時計（window.__now を入れると現在時刻を固定） ----------
   var RealDate = Date;
@@ -193,20 +193,6 @@
   window.LockService = { getScriptLock: function () { return { waitLock: function () {}, releaseLock: function () {} }; } };
   window.ContentService = { MimeType: { JSON: 'json' }, createTextOutput: function (s) { return { setMimeType: function () { return this; }, getContent: function () { return s; } }; } };
 
-  window.Session = { getEffectiveUser: function () { return { getEmail: function () { return window.__mockOwner || 'admin@vietnamtrading.co.jp'; } }; } };
-
-  // Google tokeninfo のモック：IDトークン "mock:メール" を本物の応答の形にして返す
-  window.__mockAud = 'test-client.apps.googleusercontent.com';
-  window.UrlFetchApp = { fetch: function (url) {
-    var m = String(url).match(/id_token=([^&]+)/);
-    var tok = m ? decodeURIComponent(m[1]) : '';
-    var mm = tok.match(/^mock:(.+@.+)$/);
-    if (!mm) return { getResponseCode: function () { return 400; }, getContentText: function () { return '{"error":"invalid_token"}'; } };
-    var claims = { iss: 'https://accounts.google.com', aud: window.__mockAud, email: mm[1], email_verified: 'true',
-      exp: String(Math.floor(Date.now() / 1000) + 3600), name: mm[1].split('@')[0] };
-    return { getResponseCode: function () { return 200; }, getContentText: function () { return JSON.stringify(claims); } };
-  } };
-
   // ---------- Code.gs を読み込む ----------
   var xhr = new XMLHttpRequest();
   xhr.open('GET', '/gas/Code.gs?' + Date.now(), false);
@@ -218,14 +204,13 @@
     return JSON.parse(res.getContent());
   };
 
-  // 画面確認用（/mock/）：空ならシートを作り、クライアントIDとデモ社員を入れる
+  // 画面確認用（/mock/）：空ならシートを作り、デモ用の暗証番号を入れる
+  //   管理者 E0001 / 246810　　社員 E0002 NGUYEN VAN AN / 135790
   if (location.pathname.indexOf('/mock/') === 0 && !store.sheets['設定']) {
     setup();
-    var set = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('設定');
-    var keys = set.getRange(2, 1, set.getLastRow() - 1, 1).getValues().map(function (r) { return r[0]; });
-    set.getRange(keys.indexOf('GoogleクライアントID') + 2, 2).setValue(window.__mockAud);
     var emp = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('社員');
-    emp.appendRow(['E0001', 'NGUYEN VAN AN', 'NGUYEN VAN AN', '本社', '在籍', 'nguyen@vietnamtrading.co.jp', '2026-12-01', '']);
-    emp.appendRow(['E0002', '管理 太郎', 'KANRI TARO', '本社', '在籍', 'admin@vietnamtrading.co.jp', '2026-12-01', '']);
+    emp.getRange(2, 2).setValue('管理 太郎');
+    emp.getRange(2, 9).setValue(pinHash_('E0001', '246810'));
+    emp.appendRow(['E0002', 'NGUYEN VAN AN', 'NGUYEN VAN AN', '本社', '在籍', '', '2026-12-01', '', pinHash_('E0002', '135790'), 0, '']);
   }
 })();

@@ -14,47 +14,42 @@
     });
   }
 
-  /** Google でログインボタンを el に出し、IDトークンを cb に渡す */
-  function googleButton(el, cb) {
-    if (window.MOCK_API) { // テスト用：メールを入れるだけのログイン
-      el.innerHTML = '<input id="__mockMail" placeholder="テスト用メール" style="padding:8px;width:240px"> <button id="__mockGo">テストログイン</button>';
-      document.getElementById('__mockGo').onclick = function () { cb('mock:' + document.getElementById('__mockMail').value.trim()); };
-      return;
-    }
-    if (!cfg.GOOGLE_CLIENT_ID || cfg.GOOGLE_CLIENT_ID.indexOf('.apps.googleusercontent.com') < 0) {
-      el.textContent = 'config.js の GOOGLE_CLIENT_ID が未設定です';
-      return;
-    }
-    function render() {
-      google.accounts.id.initialize({
-        client_id: cfg.GOOGLE_CLIENT_ID,
-        hd: cfg.DOMAIN || undefined,
-        ux_mode: 'popup',
-        callback: function (resp) { cb(resp.credential); }
+  /**
+   * 社員ID＋暗証番号のログイン欄を el に出す。送信で cb(id, pin, done) を呼ぶ。
+   * 社員IDはこの端末に覚えておく（暗証番号は覚えない）。
+   */
+  function loginForm(el, cb) {
+    var last = localStorage.getItem('dk_last_id') || '';
+    el.innerHTML =
+      '<form class="lgf" autocomplete="on">' +
+      '<label>社員ID / Mã nhân viên<input name="id" autocapitalize="characters" autocomplete="username" placeholder="E0001" value="' + esc(last) + '"></label>' +
+      '<label>暗証番号 / Mã PIN<input name="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="current-password" placeholder="••••••"></label>' +
+      '<button type="submit">ログイン / Đăng nhập</button>' +
+      '</form>';
+    var f = el.querySelector('form');
+    if (last) setTimeout(function () { f.pin.focus(); }, 50);
+    f.onsubmit = function (ev) {
+      ev.preventDefault();
+      var id = f.id.value.trim().toUpperCase().replace(/\s/g, ''), pin = f.pin.value.trim();
+      if (/^\d+$/.test(id)) id = 'E' + ('000' + id).slice(-4);   // 「1」→ E0001
+      if (!id || !pin) return;
+      f.querySelector('button').disabled = true;
+      cb(id, pin, function (ok) {
+        f.querySelector('button').disabled = false;
+        if (ok) localStorage.setItem('dk_last_id', id);
+        else { f.pin.value = ''; f.pin.focus(); }
       });
-      google.accounts.id.renderButton(el, { theme: 'outline', size: 'large', text: 'signin_with', shape: 'rectangular', locale: 'ja', width: 280 });
-    }
-    if (window.google && google.accounts && google.accounts.id) render();
-    else {
-      var s = document.createElement('script');
-      s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = render;
-      s.onerror = function () { el.textContent = 'Googleログインを読み込めません。通信を確認してください / Không tải được đăng nhập Google'; };
-      document.head.appendChild(s);
-    }
+    };
   }
 
   var ERR = {
     auth: ['もう一度ログインしてください', 'Vui lòng đăng nhập lại'],
-    google: ['Googleの確認に失敗しました。もう一度お試しください', 'Xác minh Google thất bại. Hãy thử lại'],
-    domain: ['会社のGoogleアカウントでログインしてください', 'Hãy đăng nhập bằng tài khoản Google của công ty'],
-    not_registered: ['このアカウントは社員登録されていません。管理者に連絡してください', 'Tài khoản này chưa được đăng ký. Hãy liên hệ quản lý'],
-    retired: ['このアカウントは利用停止中です', 'Tài khoản này đã bị ngừng sử dụng'],
+    login_failed: ['社員IDか暗証番号が違います', 'Mã nhân viên hoặc mã PIN không đúng'],
+    locked: ['何回も間違えたため、しばらくログインできません', 'Nhập sai nhiều lần, tạm thời không thể đăng nhập'],
+    retired: ['この社員IDは利用停止中です', 'Mã nhân viên này đã bị ngừng sử dụng'],
     forbidden: ['管理者として登録されていません', 'Bạn không có quyền quản lý'],
-    not_configured: ['初期設定が終わっていません（GoogleクライアントID）', 'Chưa cài đặt xong hệ thống'],
     name_required: ['氏名を入れてください', 'Vui lòng nhập họ tên'],
-    email_required: ['メールアドレスを正しく入れてください', 'Vui lòng nhập email đúng'],
-    email_used: ['このメールはほかの在籍社員が使っています', 'Email này đã được dùng'],
-    self_admin: ['自分を管理者から外すことはできません', 'Không thể tự xóa quyền quản lý của mình'],
+    self_admin: ['自分を管理者から外す・退職にすることはできません', 'Không thể tự xóa quyền quản lý của mình'],
     reason_required: ['理由を入れてください', 'Vui lòng nhập lý do'],
     time_format: ['時刻の形式が正しくありません', 'Định dạng thời gian không đúng'],
     time_order: ['退勤は出勤より後にしてください', 'Giờ ra phải sau giờ vào'],
@@ -65,6 +60,14 @@
 
   function errText(code) {
     return ERR[code] || ['エラー（' + code + '）', 'Lỗi (' + code + ')'];
+  }
+
+  /** API の応答 r から [日本語, ベトナム語]。残り回数・ロック分数も足す */
+  function errOf(r) {
+    var e = errText(r.error).slice();
+    if (r.error === 'login_failed' && r.left) { e[0] += '（あと' + r.left + '回）'; e[1] += ' (còn ' + r.left + ' lần)'; }
+    if (r.error === 'locked' && r.minutes) { e[0] += '。' + r.minutes + '分後にもう一度'; e[1] += '. Thử lại sau ' + r.minutes + ' phút'; }
+    return e;
   }
 
   function minToHm(m) {
@@ -79,5 +82,5 @@
     });
   }
 
-  window.APP = { api: api, googleButton: googleButton, errText: errText, minToHm: minToHm, esc: esc, cfg: cfg };
+  window.APP = { api: api, loginForm: loginForm, errText: errText, errOf: errOf, minToHm: minToHm, esc: esc, cfg: cfg };
 })();

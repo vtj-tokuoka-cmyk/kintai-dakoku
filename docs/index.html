@@ -59,7 +59,11 @@
   .muted { color: #80868b; font-size: 12px; }
   #login { text-align: center; padding: 32px 16px; }
   #login p { color: #3c4043; line-height: 1.7; }
-  #gbtn { display: flex; justify-content: center; margin: 18px 0 8px; min-height: 44px; }
+  .lgf { text-align: left; max-width: 320px; margin: 18px auto 8px; }
+  .lgf label { display: block; font-size: 14px; color: #3c4043; margin-bottom: 12px; }
+  .lgf input { display: block; width: 100%; margin-top: 4px; font-size: 22px; padding: 10px 12px; border: 1px solid #c4c7c5; border-radius: 8px; font-family: inherit; letter-spacing: 2px; }
+  .lgf button { width: 100%; font-size: 18px; font-weight: 700; padding: 14px; border: 0; border-radius: 10px; background: #1a73e8; color: #fff; font-family: inherit; margin-top: 4px; }
+  .lgf button:disabled { opacity: .5; }
   .err { color: #c5221f; margin-top: 10px; line-height: 1.6; }
   /* 確認シート */
   #sheet { position: fixed; inset: 0; background: rgba(32,33,36,.45); display: none; align-items: flex-end; justify-content: center; z-index: 10; }
@@ -81,11 +85,12 @@
 <div class="wrap">
   <!-- ログイン -->
   <div id="login" class="card" style="display:none">
-    <div style="font-size:18px;font-weight:700">会社のGoogleアカウントでログイン</div>
-    <div class="muted" style="margin-top:4px">Đăng nhập bằng tài khoản Google của công ty</div>
+    <div style="font-size:18px;font-weight:700">ログイン</div>
+    <div class="muted" style="margin-top:4px">Đăng nhập</div>
     <div id="gbtn"></div>
-    <p class="muted">一度ログインすると、このスマホでは30日間そのまま使えます。<br>Sau khi đăng nhập, bạn có thể dùng trong 30 ngày trên điện thoại này.</p>
     <div class="err" id="loginErr"></div>
+    <p class="muted">一度ログインすると、このスマホでは30日間そのまま使えます。<br>Sau khi đăng nhập, bạn có thể dùng trong 30 ngày trên điện thoại này.</p>
+    <p class="muted">暗証番号を忘れたら管理者に聞いてください。<br>Nếu quên mã PIN, hãy hỏi quản lý.</p>
   </div>
 
   <!-- 打刻 -->
@@ -144,18 +149,15 @@
   function showLogin(errCode) {
     $('main').style.display = 'none'; $('logout').style.display = 'none'; $('login').style.display = '';
     if (errCode) { var e = APP.errText(errCode); $('loginErr').innerHTML = esc(e[0]) + '<br>' + esc(e[1]); }
-    APP.googleButton($('gbtn'), function (idToken) {
+    APP.loginForm($('gbtn'), function (id, pin, done) {
       $('loginErr').textContent = '確認中… / Đang xác minh…';
-      APP.api({ action: 'login', idToken: idToken }).then(function (r) {
-        if (!r.ok) {
-          var e = APP.errText(r.error);
-          $('loginErr').innerHTML = esc(e[0]) + '<br>' + esc(e[1]) + (r.email ? '<br><span class="muted">' + esc(r.email) + '</span>' : '');
-          return;
-        }
+      APP.api({ action: 'login', id: id, pin: pin }).then(function (r) {
+        done(r.ok);
+        if (!r.ok) { var e = APP.errOf(r); $('loginErr').innerHTML = esc(e[0]) + '<br>' + esc(e[1]); return; }
         localStorage.setItem(TOKEN, r.token);
         $('loginErr').textContent = '';
         load();
-      }).catch(function () { var e = APP.errText('network'); $('loginErr').innerHTML = esc(e[0]) + '<br>' + esc(e[1]); });
+      }).catch(function () { done(false); var e = APP.errText('network'); $('loginErr').innerHTML = esc(e[0]) + '<br>' + esc(e[1]); });
     });
   }
 
@@ -168,7 +170,7 @@
     if (!token()) { showLogin(); return; }
     APP.api({ action: 'me', token: token() }).then(function (r) {
       if (!r.ok) {
-        if (r.error === 'auth' || r.error === 'not_registered' || r.error === 'retired') { localStorage.removeItem(TOKEN); showLogin(r.error === 'auth' ? '' : r.error); return; }
+        if (r.error === 'auth' || r.error === 'retired') { localStorage.removeItem(TOKEN); showLogin(r.error === 'auth' ? '' : r.error); return; }
         showMsg('err', APP.errText(r.error)); return;
       }
       me = r; render();

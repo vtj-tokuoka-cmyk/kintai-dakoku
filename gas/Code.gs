@@ -2,14 +2,14 @@
  * 勤怠打刻システム ― バックエンド（Apps Script＋スプレッドシート）
  *
  * 画面は GitHub Pages（docs/）。ここは JSON を返す API だけ。
- * 本人確認は会社の Google アカウント（Googleでログイン → IDトークンをここで検証）。
+ * 本人確認は「社員ID＋暗証番号（6桁）」。暗証番号は管理者が管理画面で発行する。
  * 新しいスプレッドシートに「拡張機能 → Apps Script」で貼り、setup() を1回実行する。
  *
  * 旧QR打刻からの主な改善
  *  - 出勤／退勤をボタンで選ぶ（切替式でないので、押し忘れても次の打刻がずれない）
  *  - 日付が変わったら前日の「勤務中」を「退勤漏れ」にして、管理画面に一覧で出す
  *  - 出勤を押し忘れて退勤だけ押した日は「出勤漏れ」として残す
- *  - 本人確認は Google アカウント（カードの配布・紛失・なりすましがない）
+ *  - 本人確認は社員ID＋暗証番号（QR画像やURLだけでは打刻できない）。5回間違えると15分ロック
  *  - 実働・残業を退勤時に計算して保存（月の切替作業は不要）
  *  - 修正は理由必須・元の時刻と修正者を残す。削除はせず「取消」
  *  - 同時打刻は LockService で順番に処理
@@ -18,15 +18,16 @@
 var TZ = 'Asia/Tokyo';
 var SH = { EMP: '社員', REC: '打刻記録', SET: '設定', LOG: '操作ログ' };
 
-var EMP_H = ['社員ID', '氏名', 'ローマ字', '所属', '状態', 'メール', '登録日', 'メモ'];
-var E = { ID: 0, NAME: 1, ROMA: 2, DEPT: 3, STATE: 4, MAIL: 5, CREATED: 6, MEMO: 7 };
+var EMP_H = ['社員ID', '氏名', 'ローマ字', '所属', '状態', 'メール', '登録日', 'メモ',
+  '暗証番号(暗号化)', '失敗回数', 'ロック解除'];
+var E = { ID: 0, NAME: 1, ROMA: 2, DEPT: 3, STATE: 4, MAIL: 5, CREATED: 6, MEMO: 7, PIN: 8, FAIL: 9, LOCK: 10 };
 
 var REC_H = ['記録ID', '日付', '社員ID', '氏名', '出勤', '退勤', '状態', '実働(分)', '残業(分)',
   '備考', '元の出勤', '元の退勤', '修正者', '修正日時'];
 var R = { ID: 0, DATE: 1, EMP: 2, NAME: 3, IN: 4, OUT: 5, STATE: 6, WORK: 7, OT: 8,
   NOTE: 9, ORIG_IN: 10, ORIG_OUT: 11, BY: 12, AT: 13 };
 
-var LOG_H = ['日時', '操作', '社員ID・メール', '結果', '詳細'];
+var LOG_H = ['日時', '操作', '社員ID', '結果', '詳細'];
 
 var SETTINGS_DEFAULT = [
   ['始業時刻', '9:00', '所定の始業時刻（例 9:00）'],
@@ -35,13 +36,13 @@ var SETTINGS_DEFAULT = [
   ['休憩が入る拘束時間(分)', '360', 'これを超えたら休憩を引く（360＝6時間）'],
   ['始業前の出勤は始業から数える', 'はい', 'はい／いいえ。早出は申請制のため既定は「はい」'],
   ['日付の切替時刻', '5', 'この時刻（時）より前の打刻は前日扱い'],
-  ['管理者メール', '', '管理画面に入れる人。カンマ区切り'],
-  ['許可ドメイン', 'vietnamtrading.co.jp', 'このドメインのGoogleアカウントだけ使える'],
-  ['GoogleクライアントID', '', 'Google Cloud で作った OAuth クライアントID（…apps.googleusercontent.com）']
+  ['管理者の社員ID', 'E0001', '管理画面に入れる人。カンマ区切り（例 E0001,E0005）']
 ];
 
 var SESSION_DAYS_STAFF = 30;
 var SESSION_HOURS_ADMIN = 8;
+var MAX_FAIL = 5;          // この回数間違えたら
+var LOCK_MIN = 15;         // この分数ロック
 
 /* ============================== 入口 ============================== */
 
@@ -74,7 +75,7 @@ function route_(req) {
   if (a === 'me') return me_(ses);
   if (a === 'punch') return punch_(req, ses);
 
-  if (!ses.admin || !isAdmin_(ses.email)) return { ok: false, error: 'forbidden' };
+  if (!ses.admin || !isAdmin_(ses.id)) return { ok: false, error: 'forbidden' };
   switch (a) {
     case 'month': return adminMonth_(req);
     case 'fix': return adminFix_(req, ses);
@@ -82,6 +83,7 @@ function route_(req) {
     case 'cancelRecord': return adminCancel_(req, ses);
     case 'employees': return { ok: true, employees: readEmployees_() };
     case 'saveEmployee': return adminSaveEmployee_(req, ses);
+    case 'issuePin': return adminIssuePin_(req, ses);
     case 'getSettings': return { ok: true, settings: readSettingsRaw_() };
     case 'saveSettings': return adminSaveSettings_(req, ses);
   }
@@ -90,11 +92,15 @@ function route_(req) {
 
 /* ============================== 初期設定 ============================== */
 
-/** 新しいスプレッドシートで1回だけ実行。実行した人が最初の管理者になる。 */
+/**
+ * 新しいスプレッドシートで1回だけ実行。
+ * 最初の管理者 E0001 を作り、暗証番号を実行ログに表示する（この1回だけ）。
+ */
 function setup() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var emp = ensureSheet_(ss, SH.EMP, EMP_H);
   emp.getRange('A:A').setNumberFormat('@');
+  emp.getRange('I:I').setNumberFormat('@');
   var rec = ensureSheet_(ss, SH.REC, REC_H);
   rec.getRange('B:C').setNumberFormat('@');
   rec.getRange('E:F').setNumberFormat('yyyy/mm/dd hh:mm:ss');
@@ -103,10 +109,7 @@ function setup() {
 
   var set = ensureSheet_(ss, SH.SET, ['項目', '値', '説明']);
   if (set.getLastRow() < 2) {
-    var rows = SETTINGS_DEFAULT.map(function (r) { return r.slice(); });
-    var me = Session.getEffectiveUser().getEmail();
-    rows.forEach(function (r) { if (r[0] === '管理者メール') r[1] = me; });
-    set.getRange(2, 1, rows.length, 3).setNumberFormat('@').setValues(rows);
+    set.getRange(2, 1, SETTINGS_DEFAULT.length, 3).setNumberFormat('@').setValues(SETTINGS_DEFAULT);
   }
   ensureSheet_(ss, SH.LOG, LOG_H);
   var first = ss.getSheetByName('シート1') || ss.getSheetByName('Sheet1');
@@ -114,7 +117,17 @@ function setup() {
 
   var p = PropertiesService.getScriptProperties();
   if (!p.getProperty('SECRET')) p.setProperty('SECRET', rand_(40));
-  var msg = '準備できました。「設定」シートの GoogleクライアントID を入れてからデプロイしてください。';
+
+  var msg;
+  if (emp.getLastRow() < 2) {
+    var pin = newPin_();
+    emp.appendRow(['E0001', '管理者', '', '', '在籍', '', fmt_(new Date(), 'yyyy-MM-dd'), '最初の管理者（氏名は管理画面で直す）',
+      pinHash_('E0001', pin), 0, '']);
+    msg = '準備できました。管理画面に 社員ID「E0001」 暗証番号「' + pin + '」 で入れます。' +
+      'この番号はここにしか表示されないので控えてください。';
+  } else {
+    msg = 'シートは準備済みです（社員がいるので管理者は作りませんでした）。';
+  }
   console.log(msg);
   return msg;
 }
@@ -132,54 +145,68 @@ function ensureSheet_(ss, name, header) {
 /* ============================== ログイン ============================== */
 
 /**
- * Google の IDトークンを検証して、この API 用のセッションを発行する。
- * 社員は30日、管理者モードは8時間有効。
+ * 社員ID＋暗証番号を確かめて、この API 用のセッションを発行する。
+ * 社員は30日、管理者モードは8時間有効。5回間違えると15分ロック。
  */
 function login_(req) {
-  var raw = readSettingsRaw_();
-  var clientId = String(raw['GoogleクライアントID'] || '').trim();
-  if (!clientId) return { ok: false, error: 'not_configured' };
-  var claims = verifyIdToken_(String(req.idToken || ''), clientId);
-  if (!claims) { log_('ログイン', '', 'NG', 'トークン不正'); return { ok: false, error: 'google' }; }
+  var id = String(req.id || '').trim().toUpperCase();
+  var pin = String(req.pin || '').trim();
+  if (!id || !pin) return { ok: false, error: 'login_failed' };
 
-  var email = String(claims.email).toLowerCase();
-  var domain = String(raw['許可ドメイン'] || '').trim().toLowerCase();
-  if (domain && email.split('@')[1] !== domain) {
-    log_('ログイン', email, 'NG', 'ドメイン外');
-    return { ok: false, error: 'domain' };
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    var emp = findEmployeeById_(id);
+    if (!emp) { log_('ログイン', id, 'NG', '社員IDなし'); return { ok: false, error: 'login_failed' }; }
+    var sh = sheet_(SH.EMP);
+    var now = Date.now();
+    if (emp.lockUntil && emp.lockUntil > now) {
+      log_('ログイン', id, 'NG', 'ロック中');
+      return { ok: false, error: 'locked', minutes: Math.ceil((emp.lockUntil - now) / 60000) };
+    }
+    if (!emp.pin || emp.pin !== pinHash_(id, pin)) {
+      var fails = emp.fails + 1;
+      if (fails >= MAX_FAIL) {
+        sh.getRange(emp.row, E.FAIL + 1, 1, 2).setValues([[0, new Date(now + LOCK_MIN * 60000)]]);
+        log_('ログイン', id, 'NG', '暗証番号違い→' + LOCK_MIN + '分ロック');
+        return { ok: false, error: 'locked', minutes: LOCK_MIN };
+      }
+      sh.getRange(emp.row, E.FAIL + 1, 1, 2).setValues([[fails, '']]);
+      log_('ログイン', id, 'NG', '暗証番号違い ' + fails + '回目');
+      return { ok: false, error: 'login_failed', left: MAX_FAIL - fails };
+    }
+    if (emp.fails || emp.lockUntil) sh.getRange(emp.row, E.FAIL + 1, 1, 2).setValues([[0, '']]);
+    if (emp.state !== '在籍') { log_('ログイン', id, 'NG', '状態=' + emp.state); return { ok: false, error: 'retired' }; }
+
+    var wantAdmin = req.mode === 'admin';
+    if (wantAdmin && !isAdmin_(id)) { log_('管理ログイン', id, 'NG', '管理者でない'); return { ok: false, error: 'forbidden' }; }
+    log_(wantAdmin ? '管理ログイン' : 'ログイン', id, 'OK', '');
+    var ttl = wantAdmin ? SESSION_HOURS_ADMIN * 3600000 : SESSION_DAYS_STAFF * 86400000;
+    return { ok: true, token: issue_(emp, wantAdmin, ttl), id: id, name: emp.name };
+  } finally {
+    lock.releaseLock();
   }
-
-  var wantAdmin = req.mode === 'admin';
-  if (wantAdmin) {
-    if (!isAdmin_(email)) { log_('管理ログイン', email, 'NG', '管理者でない'); return { ok: false, error: 'forbidden' }; }
-    var name = claims.name || email;
-    log_('管理ログイン', email, 'OK', '');
-    return { ok: true, token: issue_(email, name, true, SESSION_HOURS_ADMIN * 3600000), name: name, email: email };
-  }
-
-  var emp = findEmployeeByMail_(email);
-  if (!emp) { log_('ログイン', email, 'NG', '社員未登録'); return { ok: false, error: 'not_registered', email: email }; }
-  if (emp.state !== '在籍') { log_('ログイン', email, 'NG', '状態=' + emp.state); return { ok: false, error: 'retired' }; }
-  log_('ログイン', emp.id, 'OK', email);
-  return { ok: true, token: issue_(email, emp.name, false, SESSION_DAYS_STAFF * 86400000), name: emp.name, email: email };
 }
 
-/** Google の tokeninfo で IDトークンを確かめる（aud・期限・メール確認済み） */
-function verifyIdToken_(idToken, clientId) {
-  if (!idToken) return null;
-  var res = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(idToken),
-    { muteHttpExceptions: true });
-  if (res.getResponseCode() !== 200) return null;
-  var c = JSON.parse(res.getContentText());
-  if (c.aud !== clientId) return null;
-  if (c.iss !== 'accounts.google.com' && c.iss !== 'https://accounts.google.com') return null;
-  if (String(c.email_verified) !== 'true') return null;
-  if (Number(c.exp) * 1000 < Date.now()) return null;
-  return c;
+/** 暗証番号はそのまま保存しない（社員ID＋秘密の鍵で HMAC） */
+function pinHash_(id, pin) {
+  return 'h1:' + sign_('pin\t' + id + '\t' + pin);
 }
 
-function issue_(email, name, admin, ttl) {
-  var body = [email, name, admin ? 'A' : 'S', Date.now() + ttl].join('\t');
+/** 6桁の暗証番号。同じ数字だけ・連番は避ける */
+function newPin_() {
+  for (;;) {
+    var hex = Utilities.getUuid().replace(/-/g, '');
+    var n = parseInt(hex.slice(0, 12), 16) % 1000000;
+    var pin = ('00000' + n).slice(-6);
+    if (/^(\d)\1+$/.test(pin) || '0123456789'.indexOf(pin) >= 0 || '9876543210'.indexOf(pin) >= 0) continue;
+    return pin;
+  }
+}
+
+/** トークン：社員ID・氏名・種別・期限・暗証番号の指紋。暗証番号を再発行すると古いトークンは無効になる */
+function issue_(emp, admin, ttl) {
+  var body = [emp.id, emp.name, admin ? 'A' : 'S', Date.now() + ttl, String(emp.pin).slice(-8)].join('\t');
   var payload = Utilities.base64EncodeWebSafe(body, Utilities.Charset.UTF_8);
   return payload + '.' + sign_(payload);
 }
@@ -190,20 +217,25 @@ function checkSession_(token) {
   if (parts.length !== 2 || sign_(parts[0]) !== parts[1]) return null;
   var b = Utilities.newBlob(Utilities.base64DecodeWebSafe(parts[0])).getDataAsString('UTF-8').split('\t');
   if (Number(b[3]) < Date.now()) return null;
-  return { email: b[0], name: b[1], admin: b[2] === 'A' };
+  var emp = findEmployeeById_(b[0]);
+  if (!emp || String(emp.pin).slice(-8) !== b[4]) return null;   // 再発行・削除で無効
+  return { id: b[0], name: emp.name, admin: b[2] === 'A', emp: emp };
 }
 
-function isAdmin_(email) {
-  var list = String(readSettingsRaw_()['管理者メール'] || '').toLowerCase().split(/[,、\s]+/);
-  return list.indexOf(String(email).toLowerCase()) >= 0;
+function isAdmin_(id) {
+  return isInList_(id, readSettingsRaw_()['管理者の社員ID']);
+}
+
+function isInList_(id, list) {
+  return String(list).toUpperCase().split(/[,、\s]+/).indexOf(String(id).toUpperCase()) >= 0;
 }
 
 /* ============================== 打刻 ============================== */
 
 /** スマホ画面用：自分の名前・今日の状態・直近の記録 */
 function me_(ses) {
-  var emp = findEmployeeByMail_(ses.email);
-  if (!emp || emp.state !== '在籍') return { ok: false, error: emp ? 'retired' : 'not_registered' };
+  var emp = ses.emp;
+  if (emp.state !== '在籍') return { ok: false, error: 'retired' };
   var s = readSettings_();
   var today = bizDate_(new Date(), s);
   var recent = recentRecordsOf_(sheet_(SH.REC), emp.id, 10);
@@ -219,8 +251,8 @@ function punch_(req, ses) {
   var lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
-    var emp = findEmployeeByMail_(ses.email);
-    if (!emp) return { ok: false, error: 'not_registered' };
+    var emp = findEmployeeById_(ses.id);
+    if (!emp) return { ok: false, error: 'auth' };
     if (emp.state !== '在籍') return { ok: false, error: 'retired' };
 
     var s = readSettings_();
@@ -419,7 +451,7 @@ function adminFix_(req, ses) {
     r[R.BY] = ses.name;
     r[R.AT] = new Date();
     sh.getRange(rowNo, 1, 1, REC_H.length).setValues([r]);
-    log_('修正', String(r[R.EMP]), 'OK', req.id + ' ' + req.in + '〜' + (req.out || '') + ' 理由:' + reason + ' by ' + ses.email);
+    log_('修正', String(r[R.EMP]), 'OK', req.id + ' ' + req.in + '〜' + (req.out || '') + ' 理由:' + reason + ' by ' + ses.id);
     return { ok: true, record: recToObj_(r, rowNo) };
   } finally {
     lock.releaseLock();
@@ -441,7 +473,7 @@ function adminAddRecord_(req, ses) {
   try {
     sheet_(SH.REC).appendRow([newId_(), bizDate_(inT, s), emp.id, emp.name, inT, outT, '手入力', calc.work, calc.ot,
       reason, '', '', ses.name, new Date()]);
-    log_('手入力', emp.id, 'OK', req.in + '〜' + req.out + ' 理由:' + reason + ' by ' + ses.email);
+    log_('手入力', emp.id, 'OK', req.in + '〜' + req.out + ' 理由:' + reason + ' by ' + ses.id);
     return { ok: true };
   } finally {
     lock.releaseLock();
@@ -463,7 +495,7 @@ function adminCancel_(req, ses) {
     r[R.BY] = ses.name;
     r[R.AT] = new Date();
     sh.getRange(rowNo, 1, 1, REC_H.length).setValues([r]);
-    log_('取消', String(r[R.EMP]), 'OK', req.id + ' 理由:' + reason + ' by ' + ses.email);
+    log_('取消', String(r[R.EMP]), 'OK', req.id + ' 理由:' + reason + ' by ' + ses.id);
     return { ok: true };
   } finally {
     lock.releaseLock();
@@ -477,69 +509,49 @@ function appendNote_(old, add) {
 
 /* ============================== 管理：社員・設定 ============================== */
 
-function readEmployees_() {
-  var sh = sheet_(SH.EMP);
-  var last = sh.getLastRow();
-  if (last < 2) return [];
-  return sh.getRange(2, 1, last - 1, EMP_H.length).getValues().filter(function (r) {
-    return r[E.ID];
-  }).map(function (r) {
-    return { id: String(r[E.ID]), name: r[E.NAME], roma: r[E.ROMA], dept: r[E.DEPT],
-      state: r[E.STATE], email: r[E.MAIL], memo: r[E.MEMO] };
-  });
-}
-
 function empRows_() {
   var sh = sheet_(SH.EMP);
   var last = sh.getLastRow();
   return last < 2 ? [] : sh.getRange(2, 1, last - 1, EMP_H.length).getValues();
 }
 
+function readEmployees_() {
+  return empRows_().filter(function (r) { return r[E.ID]; }).map(function (r) {
+    return { id: String(r[E.ID]), name: r[E.NAME], roma: r[E.ROMA], dept: r[E.DEPT],
+      state: r[E.STATE], email: r[E.MAIL], memo: r[E.MEMO], hasPin: !!r[E.PIN],
+      locked: r[E.LOCK] instanceof Date && r[E.LOCK].getTime() > Date.now() };
+  });
+}
+
 function toEmp_(r, i) {
-  return { row: i + 2, id: String(r[E.ID]), name: r[E.NAME], state: r[E.STATE], email: String(r[E.MAIL]).toLowerCase() };
+  return { row: i + 2, id: String(r[E.ID]), name: r[E.NAME], state: r[E.STATE], pin: String(r[E.PIN] || ''),
+    fails: Number(r[E.FAIL]) || 0, lockUntil: r[E.LOCK] instanceof Date ? r[E.LOCK].getTime() : 0 };
 }
 
 function findEmployeeById_(id) {
+  id = String(id).toUpperCase();
   var vals = empRows_();
   for (var i = 0; i < vals.length; i++) if (String(vals[i][E.ID]).toUpperCase() === id) return toEmp_(vals[i], i);
   return null;
 }
 
-/** メールで社員を探す（在籍を優先） */
-function findEmployeeByMail_(email) {
-  email = String(email).toLowerCase();
-  var vals = empRows_();
-  var hit = null;
-  for (var i = 0; i < vals.length; i++) {
-    if (String(vals[i][E.MAIL]).trim().toLowerCase() === email) {
-      hit = toEmp_(vals[i], i);
-      if (hit.state === '在籍') return hit;
-    }
-  }
-  return hit;
-}
-
 function adminSaveEmployee_(req, ses) {
   var e = req.employee || {};
   var name = String(e.name || '').trim();
-  var mail = String(e.email || '').trim().toLowerCase();
+  var mail = String(e.email || '').trim();
   if (!name) return { ok: false, error: 'name_required' };
-  if (!/^[^@\s]+@[^@\s]+$/.test(mail)) return { ok: false, error: 'email_required' };
   var state = e.state === '退職' ? '退職' : '在籍';
   var lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
     var sh = sheet_(SH.EMP);
-    var dup = findEmployeeByMail_(mail);
-    if (dup && dup.state === '在籍' && dup.id !== String(e.id || '').toUpperCase() && state === '在籍') {
-      return { ok: false, error: 'email_used', id: dup.id };
-    }
     if (e.id) {
-      var emp = findEmployeeById_(String(e.id).toUpperCase());
+      var emp = findEmployeeById_(e.id);
       if (!emp) return { ok: false, error: 'not_found' };
+      if (emp.id === ses.id && state !== '在籍') return { ok: false, error: 'self_admin' };
       sh.getRange(emp.row, E.NAME + 1, 1, 5).setValues([[name, e.roma || '', e.dept || '', state, mail]]);
       sh.getRange(emp.row, E.MEMO + 1).setValue(e.memo || '');
-      log_('社員更新', emp.id, 'OK', name + ' ' + state + ' by ' + ses.email);
+      log_('社員更新', emp.id, 'OK', name + ' ' + state + ' by ' + ses.id);
       return { ok: true, id: emp.id };
     }
     // 番号は使い回さない：これまでの最大番号＋1
@@ -549,9 +561,27 @@ function adminSaveEmployee_(req, ses) {
       if (m) max = Math.max(max, Number(m[1]));
     });
     var id = 'E' + ('000' + (max + 1)).slice(-4);
-    sh.appendRow([id, name, e.roma || '', e.dept || '', '在籍', mail, fmt_(new Date(), 'yyyy-MM-dd'), e.memo || '']);
-    log_('社員追加', id, 'OK', name + ' ' + mail + ' by ' + ses.email);
-    return { ok: true, id: id };
+    var pin = newPin_();
+    sh.appendRow([id, name, e.roma || '', e.dept || '', '在籍', mail, fmt_(new Date(), 'yyyy-MM-dd'), e.memo || '',
+      pinHash_(id, pin), 0, '']);
+    log_('社員追加', id, 'OK', name + ' by ' + ses.id);
+    return { ok: true, id: id, pin: pin };   // 暗証番号はこの応答でだけ返す
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** 暗証番号の再発行（忘れた・ロック解除）。古い番号とログイン中のスマホは無効になる */
+function adminIssuePin_(req, ses) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    var emp = findEmployeeById_(String(req.id || ''));
+    if (!emp) return { ok: false, error: 'not_found' };
+    var pin = newPin_();
+    sheet_(SH.EMP).getRange(emp.row, E.PIN + 1, 1, 3).setValues([[pinHash_(emp.id, pin), 0, '']]);
+    log_('暗証番号発行', emp.id, 'OK', 'by ' + ses.id);
+    return { ok: true, id: emp.id, name: emp.name, pin: pin };
   } finally {
     lock.releaseLock();
   }
@@ -559,7 +589,7 @@ function adminSaveEmployee_(req, ses) {
 
 function adminSaveSettings_(req, ses) {
   var input = req.settings || {};
-  if ('管理者メール' in input && !isInList_(ses.email, input['管理者メール'])) {
+  if ('管理者の社員ID' in input && !isInList_(ses.id, input['管理者の社員ID'])) {
     return { ok: false, error: 'self_admin' }; // 自分を管理者から外して締め出されるのを防ぐ
   }
   var sh = sheet_(SH.SET);
@@ -568,16 +598,13 @@ function adminSaveSettings_(req, ses) {
   SETTINGS_DEFAULT.forEach(function (d) {
     if (!(d[0] in input)) return;
     var v = String(input[d[0]]).trim();
+    if (d[0] === '管理者の社員ID') v = v.toUpperCase();
     var i = keys.indexOf(d[0]);
     if (i >= 0) sh.getRange(i + 2, 2).setNumberFormat('@').setValue(v);
     else { sh.appendRow([d[0], v, d[2]]); keys.push(d[0]); }
   });
-  log_('設定変更', ses.email, 'OK', JSON.stringify(input));
+  log_('設定変更', ses.id, 'OK', JSON.stringify(input));
   return { ok: true, settings: readSettingsRaw_() };
-}
-
-function isInList_(email, list) {
-  return String(list).toLowerCase().split(/[,、\s]+/).indexOf(String(email).toLowerCase()) >= 0;
 }
 
 /* ============================== 共通 ============================== */
