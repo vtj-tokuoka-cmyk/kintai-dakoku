@@ -78,6 +78,7 @@
     <button data-tab="emp">社員</button>
     <button data-tab="set">設定</button>
   </nav>
+  <a id="toPunch" href="./" style="display:none;font-size:13px;color:inherit;margin-right:10px">打刻画面へ</a>
   <span id="who"></span>
   <button id="logout">ログアウト</button>
 </header>
@@ -229,7 +230,7 @@
     month: null, data: null, employees: [], detailEmp: null, fixRec: null, editEmp: null };
 
   function toast(msg) { var t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(function () { t.style.display = 'none'; }, 2500); }
-  function errMsg(r) { return APP.errText(r.error)[0]; }
+  function errMsg(r) { return APP.errText(r.error)[0] + (r.field ? '：' + r.field : ''); }
   function call(action, extra) {
     var d = extra || {}; d.action = action; d.token = state.token;
     return APP.api(d).then(function (r) {
@@ -248,7 +249,9 @@
         if (!r.ok) { $('lgErr').textContent = APP.errOf(r)[0]; return; }
         state.token = r.token; state.name = r.name;
         sessionStorage.setItem(TOKEN, r.token); sessionStorage.setItem('dk_admin_name', r.name);
-        sessionStorage.setItem('dk_admin_must', r.mustChange ? '1' : '');
+        sessionStorage.setItem('dk_admin_must', r.mustChange ? '1' : ''); sessionStorage.setItem('dk_admin_id', r.id);
+        // 社員が管理者を兼ねているときは、この端末で自分の打刻もできるようにする（K で始まる管理専用IDは除く）
+        if (r.staffToken && !/^K/.test(r.id)) localStorage.setItem('dk_staff_token', r.staffToken);
         $('lgErr').textContent = '';
         enter();
       }).catch(function (e) { done(false); $('lgErr').textContent = e.message; });
@@ -260,6 +263,7 @@
   function enter() {
     $('login').style.display = 'none'; $('hdr').style.display = 'flex'; $('main').style.display = 'block';
     $('who').textContent = state.name;
+    $('toPunch').style.display = /^K/.test(sessionStorage.getItem('dk_admin_id') || 'K') ? 'none' : '';   // 管理専用IDには出さない
     var d = new Date(); state.month = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2);
     $('mMonth').value = state.month;
     loadMonth();
@@ -332,7 +336,8 @@
       if (r.state === '勤務中') s.open++;
     });
     return Object.keys(by).map(function (k) { return by[k]; })
-      .filter(function (s) { return s.n > 0 || s.emp.state === '在籍'; })
+      // 記録がある人と在籍の社員。K で始まる管理専用IDは、打刻していなければ出さない
+      .filter(function (s) { return s.n > 0 || (s.emp.state === '在籍' && !/^K/.test(s.emp.id)); })
       .sort(function (a, b) { return a.emp.id < b.emp.id ? -1 : 1; });
   }
 
@@ -393,7 +398,7 @@
 
   function todoList() {
     if (!state.data) return [];
-    var today = todayStr(), seen = {};
+    var today = state.data.today || todayStr(), seen = {};
     return state.data.records.concat(state.data.otherTodo).filter(function (r) {
       if (seen[r.id]) return false; seen[r.id] = 1;
       return r.state === '退勤漏れ' || r.state === '出勤漏れ' || (r.state === '勤務中' && r.date < today);
@@ -412,13 +417,12 @@
 
   // ---------- 社員からの修正の依頼 ----------
   function renderRequests(reqs) {
-    var all = state.data.records.concat(state.data.otherTodo);
     $('reqTbl').innerHTML = reqs.length ? '<thead><tr><th>依頼日時</th><th>社員</th><th>対象日</th><th>今の記録</th><th>希望</th><th>理由</th><th></th></tr></thead><tbody>' +
       reqs.slice().reverse().map(function (q) {
-        var r = q.recordId ? all.filter(function (x) { return x.id === q.recordId; })[0] : null;
-        var now = q.recordId ? (r ? esc(tOnly(r.in, r.date) || '--:--') + '〜' + esc(tOnly(r.out, r.date) || '--:--') + ' ' + tag(r.state) : '<span class="muted">（' + esc(q.recordId) + '）</span>') : '<span class="muted">記録なし（追加）</span>';
+        var r = q.cur || null;   // 依頼の対象になっている今の記録（サーバーが付けて返す）
+        var now = q.recordId ? (r ? esc(tOnly(r.in, r.date) || '--:--') + '〜' + esc(tOnly(r.out, r.date) || '--:--') + ' ' + tag(r.state) : '<span class="muted">（記録が見つかりません）</span>') : '<span class="muted">記録なし（追加）</span>';
         return '<tr><td>' + esc(q.at) + '</td><td>' + esc(q.empId) + ' ' + esc(q.name) + '</td><td>' + dayLabel(q.date) + '</td><td>' + now +
-          '</td><td class="num"><b>' + esc(tOnly(q.in, q.date)) + '〜' + esc(tOnly(q.out, q.date)) + '</b></td><td style="white-space:normal;min-width:160px">' + esc(q.reason) +
+          '</td><td class="num"><b>' + esc(tOnly(q.in, q.date)) + '〜' + esc(tOnly(q.out, q.date) || '（勤務中のまま）') + '</b></td><td style="white-space:normal;min-width:160px">' + esc(q.reason) +
           '</td><td><button class="primary" data-ok="' + esc(q.id) + '">承認</button> <button class="danger" data-ng="' + esc(q.id) + '">却下</button></td></tr>';
       }).join('') + '</tbody>' : '<tr><td class="empty">未対応の依頼はありません</td></tr>';
     $('reqTbl').querySelectorAll('[data-ok]').forEach(function (b) {

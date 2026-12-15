@@ -58,6 +58,9 @@
   .pbtn.out { background: var(--biscuit); color: var(--biscuit-ink); }
   .pbtn.dim { opacity: .35; }
   .pbtn:disabled { opacity: .3; cursor: default; }
+  .pbtn.sending { opacity: 1 !important; animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 50% { transform: scale(.94); opacity: .6; } }
+  .tolink { display: inline-block; margin: 0 8px; background: none; border: 0; color: var(--mist); font-family: inherit; font-size: 12px; text-decoration: underline; letter-spacing: .06em; }
   @media (max-width: 360px) { .pbtn { width: 128px; height: 128px; } }
   #msg { display: none; text-align: center; padding: 18px 16px; border-radius: 24px; margin-bottom: 18px; font-size: 14px; letter-spacing: .06em; }
   #msg .big { font-size: 24px; font-weight: 600; letter-spacing: .12em; }
@@ -170,7 +173,10 @@
       <table id="hist"></table>
       <div class="muted" style="margin-top:8px">間違いや押し忘れは「月の記録」から修正を依頼してください。<br>Nếu chấm sai hoặc quên chấm, hãy gửi yêu cầu sửa ở "Bảng chấm công tháng".</div>
     </div>
-    <div style="text-align:center"><button id="pinOpen" style="background:none;border:0;color:var(--mist);font-family:inherit;font-size:12px;text-decoration:underline;letter-spacing:.06em">暗証番号を変える / Đổi mã PIN</button></div>
+    <div style="text-align:center">
+      <button id="pinOpen" class="tolink">暗証番号を変える / Đổi mã PIN</button>
+      <a id="toAdmin" class="tolink" href="admin.html" style="display:none">管理画面 / Trang quản lý</a>
+    </div>
   </div>
 </div>
 
@@ -194,12 +200,21 @@
     <div class="lbl" style="text-align:center">( Yêu cầu sửa chấm công )</div>
     <div id="rqDate" style="text-align:center;margin-top:10px;font-weight:600"></div>
     <div id="rqNow" class="muted" style="text-align:center"></div>
-    <div class="two">
-      <div><label>正しい出勤<br>Giờ vào đúng</label><input type="time" id="rqIn"></div>
-      <div><label>正しい退勤<br>Giờ tan làm đúng</label><input type="time" id="rqOut"></div>
+    <div id="rqForm">
+      <div class="two">
+        <div><label>正しい出勤<br>Giờ vào đúng</label><input type="time" id="rqIn"></div>
+        <div><label>正しい退勤<br>Giờ tan làm đúng</label><input type="time" id="rqOut"></div>
+      </div>
+      <div class="muted" id="rqHint" style="display:none;margin-top:6px">まだ勤務中なら、退勤は空のままでかまいません。<br>Nếu đang làm việc, có thể để trống giờ tan làm.</div>
+      <label>理由 / Lý do</label>
+      <textarea id="rqReason" placeholder="例：退勤を押し忘れた / Ví dụ: Quên chấm tan làm"></textarea>
     </div>
-    <label>理由 / Lý do</label>
-    <textarea id="rqReason" placeholder="例：退勤を押し忘れた / Ví dụ: Quên chấm tan làm"></textarea>
+    <div id="rqPending" style="display:none;text-align:center;margin-top:14px">
+      <span class="rq wait" style="font-size:13px;padding:4px 14px">依頼中 / Đang chờ duyệt</span>
+      <div id="rqPendingTime" style="font-size:22px;font-weight:600;margin-top:10px;font-variant-numeric:tabular-nums"></div>
+      <div id="rqPendingWhy" class="muted"></div>
+      <div class="muted" style="margin-top:10px">管理者の確認を待っています。内容を直したいときは、取り下げてからもう一度依頼してください。<br>Đang chờ quản lý xác nhận. Muốn sửa nội dung, hãy hủy rồi gửi lại.</div>
+    </div>
     <div class="err" id="rqErr"></div>
     <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:16px">
       <button id="rqNo" style="font-family:inherit;font-size:15px;padding:14px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink2)">やめる / Hủy</button>
@@ -207,6 +222,8 @@
     </div>
   </div>
 </div>
+
+<div id="flash" style="position:fixed;left:50%;top:max(14px, env(safe-area-inset-top));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 20px;border-radius:999px;font-size:13px;display:none;z-index:12;white-space:nowrap"></div>
 
 <div id="sheet"><div class="box">
   <div class="q" id="sq"></div>
@@ -246,6 +263,9 @@
         if (r.admin) {
           // 管理者IDなら管理画面へ
           sessionStorage.setItem('dk_admin_token', r.token); sessionStorage.setItem('dk_admin_name', r.name); sessionStorage.setItem('dk_admin_must', r.mustChange ? '1' : '');
+          sessionStorage.setItem('dk_admin_id', r.id);
+          // 社員が管理者を兼ねているときは、次からこのスマホで自分の打刻もできるようにする（K で始まる管理専用IDは除く）
+          if (r.staffToken && !/^K/.test(r.id)) localStorage.setItem(TOKEN, r.staffToken);
           location.href = 'admin.html'; return;
         }
         localStorage.setItem(TOKEN, r.token);
@@ -268,6 +288,7 @@
         showMsg('err', APP.errText(r.error)); return;
       }
       me = r;
+      if (r.token) localStorage.setItem(TOKEN, r.token);   // 使っている間はログインを延ばす
       if (r.mustChange) { showPinCard(true); return; }   // 初期の 1111 のままなら先に変えてもらう
       render();
     }).catch(function () {
@@ -337,30 +358,36 @@
       '<div><b' + (t.miss ? ' style="color:var(--alert)"' : '') + '>' + t.miss + '</b><span>打刻漏れ<br>Quên chấm</span></div>';
     var p = mv.month.split('-'), y = Number(p[0]), m = Number(p[1]);
     var last = new Date(y, m, 0).getDate();
-    var todayYmd = me ? me.today : '';
-    if (mv.month === ym(new Date())) last = Math.min(last, new Date().getDate());
+    var today = mv.data.today || '';
+    if (today.slice(0, 7) === mv.month) last = Math.min(last, Number(today.slice(8)));   // 今月は今日まで
+    function reqTag(q, ymd) {
+      var c = q.state === '未対応' ? 'wait' : q.state === '承認' ? 'ok' : 'ng';
+      var lb = q.state === '未対応' ? '依頼中 / Đang chờ' : q.state === '承認' ? '承認 / Đã duyệt' : '却下 / Từ chối';
+      return '<div><span class="rq ' + c + '">' + lb + '　' + esc(hmOf(q.in, ymd)) + '〜' + esc(hmOf(q.out, ymd)) + '</span>' +
+        (q.state === '却下' && q.note ? '<div class="muted">' + esc(q.note) + '</div>' : '') + '</div>';
+    }
     var rows = [];
     for (var d = last; d >= 1; d--) {
       var ymd = mv.month + '-' + ('0' + d).slice(-2), wd = new Date(y, m - 1, d).getDay();
       var recs = mv.data.records.filter(function (r) { return r.date === ymd; });
-      var reqs = mv.data.requests.filter(function (q) { return q.date === ymd; });
+      var reqs = mv.data.requests.filter(function (q) { return q.date === ymd; });   // 新しい順
       var dcls = wd === 0 ? 'd sun' : wd === 6 ? 'd sat' : 'd';
-      var reqHtml = reqs.map(function (q) {
-        var c = q.state === '未対応' ? 'wait' : q.state === '承認' ? 'ok' : 'ng';
-        var lb = q.state === '未対応' ? '依頼中 / Đang chờ' : q.state === '承認' ? '承認 / Đã duyệt' : '却下 / Từ chối';
-        return '<div><span class="rq ' + c + '">' + lb + '　' + esc(hmOf(q.in, ymd)) + '〜' + esc(hmOf(q.out, ymd)) + '</span>' +
-          (q.state === '却下' && q.note ? '<div class="muted">' + esc(q.note) + '</div>' : '') + '</div>';
-      }).join('');
       var label = d + '日（' + WD[wd] + '）';
+      var ids = {};
+      recs.forEach(function (r) {
+        ids[r.id] = 1;
+        var q = reqs.filter(function (x) { return x.recordId === r.id; })[0];   // その記録へのいちばん新しい依頼
+        var miss = r.state === '退勤漏れ' || r.state === '出勤漏れ';
+        rows.push('<tr class="tap" data-date="' + ymd + '" data-rec="' + esc(r.id) + '"><td class="' + dcls + '">' + label + '</td><td>' +
+          esc(hmOf(r.in, ymd)) + ' 〜 ' + esc(hmOf(r.out, ymd)) + (r.work !== null ? '<div class="muted">実働 ' + APP.minToHm(r.work) + '</div>' : '') + (q ? reqTag(q, ymd) : '') +
+          '</td><td class="st' + (miss ? ' st-miss' : '') + '">' + esc(r.state === '完了' ? '' : r.state) + '</td></tr>');
+      });
+      // 記録のない日への依頼（追加の依頼）
+      var extra = reqs.filter(function (x) { return !x.recordId || !ids[x.recordId]; })[0];
       if (!recs.length) {
-        rows.push('<tr class="tap" data-date="' + ymd + '" data-rec=""><td class="' + dcls + '">' + label + '</td><td><span class="none">記録なし / Không có</span>' + reqHtml + '</td><td class="st"></td></tr>');
-      } else {
-        recs.forEach(function (r) {
-          var miss = r.state === '退勤漏れ' || r.state === '出勤漏れ';
-          rows.push('<tr class="tap" data-date="' + ymd + '" data-rec="' + esc(r.id) + '"><td class="' + dcls + '">' + label + '</td><td>' +
-            esc(hmOf(r.in, ymd)) + ' 〜 ' + esc(hmOf(r.out, ymd)) + (r.work !== null ? '<div class="muted">実働 ' + APP.minToHm(r.work) + '</div>' : '') + reqHtml +
-            '</td><td class="st' + (miss ? ' st-miss' : '') + '">' + esc(r.state === '完了' ? '' : r.state) + '</td></tr>');
-        });
+        rows.push('<tr class="tap" data-date="' + ymd + '" data-rec=""><td class="' + dcls + '">' + label + '</td><td><span class="none">記録なし / Không có</span>' + (extra ? reqTag(extra, ymd) : '') + '</td><td class="st"></td></tr>');
+      } else if (extra && extra.state !== '承認') {
+        rows.push('<tr class="tap" data-date="' + ymd + '" data-rec=""><td></td><td><span class="none">記録の追加 / Thêm bản ghi</span>' + reqTag(extra, ymd) + '</td><td class="st"></td></tr>');
       }
     }
     $('mDays').innerHTML = rows.join('');
@@ -369,35 +396,68 @@
     });
   }
   function openReq(date, recId) {
+    recId = recId || '';
     var r = recId ? mv.data.records.filter(function (x) { return x.id === recId; })[0] : null;
+    var pend = mv.data.requests.filter(function (q) { return q.state === '未対応' && q.date === date && q.recordId === recId; })[0];
     var p = date.split('-'), wd = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).getDay();
-    mv.target = { date: date, recId: recId || '' };
+    // open＝いま勤務中の記録（退勤を空のまま、出勤だけ直す依頼ができる）
+    mv.target = { date: date, recId: recId, pendId: pend ? pend.id : '', open: !!(r && r.state === '勤務中') };
     $('rqDate').textContent = Number(p[1]) + '月' + Number(p[2]) + '日（' + WD[wd] + '） / ' + Number(p[2]) + '/' + Number(p[1]);
     $('rqNow').textContent = r ? '今の記録 / Hiện tại：' + hmOf(r.in, date) + ' 〜 ' + hmOf(r.out, date) : '記録なし / Không có dữ liệu';
+    $('rqForm').style.display = pend ? 'none' : '';
+    $('rqPending').style.display = pend ? '' : 'none';
+    if (pend) {
+      $('rqPendingTime').textContent = hmOf(pend.in, date) + ' 〜 ' + hmOf(pend.out, date);
+      $('rqPendingWhy').textContent = pend.reason;
+    }
+    $('rqHint').style.display = mv.target.open ? '' : 'none';
     $('rqIn').value = r && r.in ? r.in.slice(11) : '';
     $('rqOut').value = r && r.out ? r.out.slice(11) : '';
     $('rqReason').value = ''; $('rqErr').textContent = '';
+    $('rqGo').textContent = pend ? '取り下げる / Hủy' : '依頼する / Gửi';
+    $('rqGo').style.background = pend ? 'var(--alert)' : 'var(--ink)';
+    $('rqNo').textContent = pend ? 'とじる / Đóng' : 'やめる / Hủy';
     $('reqSheet').style.display = 'flex';
   }
-  $('rqNo').onclick = function () { $('reqSheet').style.display = 'none'; };
+  function closeReq() { $('reqSheet').style.display = 'none'; }
+  $('rqNo').onclick = closeReq;
+  $('reqSheet').onclick = function (ev) { if (ev.target === $('reqSheet')) closeReq(); };
   $('rqGo').onclick = function () {
-    var tin = $('rqIn').value, tout = $('rqOut').value, why = $('rqReason').value.trim();
     function err(code) { var e = APP.errText(code); $('rqErr').innerHTML = esc(e[0]) + '<br>' + esc(e[1]); }
-    if (!tin || !tout) return err('time_format');
+    function send(data, doneMsg) {
+      $('rqGo').disabled = true; $('rqErr').textContent = '';
+      APP.api(data).then(function (r) {
+        $('rqGo').disabled = false;
+        if (!r.ok) {
+          if (r.error === 'auth') { closeReq(); localStorage.removeItem(TOKEN); showMonth(false); showLogin(); return; }
+          return err(r.error);
+        }
+        closeReq(); loadMonth(); flash(doneMsg);
+      }).catch(function () { $('rqGo').disabled = false; err('network'); });
+    }
+    if (mv.target.pendId) {
+      if (!confirm('この依頼を取り下げますか？ / Hủy yêu cầu này?')) return;
+      return send({ action: 'cancelRequest', token: token(), id: mv.target.pendId }, '依頼を取り下げました / Đã hủy yêu cầu');
+    }
+    var tin = $('rqIn').value, tout = $('rqOut').value, why = $('rqReason').value.trim();
+    if (!tin) return err('time_format');
+    if (!tout && !mv.target.open) return err('out_required');
     if (!why) return err('reason_required');
-    $('rqGo').disabled = true;
-    APP.api({ action: 'request', token: token(), date: mv.target.date, recordId: mv.target.recId, in: tin, out: tout, reason: why }).then(function (r) {
-      $('rqGo').disabled = false;
-      if (!r.ok) return err(r.error);
-      $('reqSheet').style.display = 'none';
-      loadMonth();
-    }).catch(function () { $('rqGo').disabled = false; err('network'); });
+    send({ action: 'request', token: token(), date: mv.target.date, recordId: mv.target.recId, in: tin, out: tout, reason: why },
+      '依頼を送りました / Đã gửi yêu cầu');
   };
+  // 画面の下に短く出すお知らせ
+  var flashTimer;
+  function flash(text) {
+    var f = $('flash'); f.textContent = text; f.style.display = 'block';
+    clearTimeout(flashTimer); flashTimer = setTimeout(function () { f.style.display = 'none'; }, 3000);
+  }
   $('pinCancel').onclick = function () { $('pinCard').style.display = 'none'; render(); };
 
   function render() {
     $('login').style.display = 'none'; $('pinCard').style.display = 'none'; $('main').style.display = ''; $('logout').style.display = '';
     $('nm').textContent = me.name; $('eid').textContent = me.id;
+    $('toAdmin').style.display = me.admin ? '' : 'none';
     var st = $('state');
     if (me.working) { st.className = 'work'; st.textContent = '勤務中（' + me.openIn + '〜） / Đang làm việc'; }
     else {
@@ -425,49 +485,78 @@
     clearTimeout(msgTimer);
     if (!keep) msgTimer = setTimeout(function () { m.className = ''; }, 8000);
   }
+  function hideMsg() { clearTimeout(msgTimer); $('msg').className = ''; }
+  function md(ymd) { var p = String(ymd).split('-'); return Number(p[1]) + '/' + Number(p[2]); }
 
   function punch(type) {
     if (busy) return;
+    var btn = type === '出勤' ? $('bIn') : $('bOut');
     busy = true; $('bIn').disabled = true; $('bOut').disabled = true;
+    btn.classList.add('sending');
+    showMsg('warn', ['送信中…', 'Đang gửi…'], '', true);   // 押せたことがすぐ分かるように
     APP.api({ action: 'punch', type: type, token: token() }).then(function (r) {
       if (!r.ok) {
-        if (r.error === 'auth') { localStorage.removeItem(TOKEN); showLogin(); return; }
-        if (r.error === 'pin_change') { showPinCard(true); return; }
-        showMsg('err', APP.errText(r.error)); return;
+        if (r.error === 'auth') { hideMsg(); localStorage.removeItem(TOKEN); showLogin(); return; }
+        if (r.error === 'pin_change') { hideMsg(); showPinCard(true); return; }
+        if (r.error === 'retired') { hideMsg(); localStorage.removeItem(TOKEN); showLogin('retired'); return; }
+        showMsg('err', APP.errText(r.error), '', true); return;
       }
       if (navigator.vibrate) navigator.vibrate(type === '出勤' ? 60 : [60, 60, 60]);
       var note = '';
-      if (r.missedOut) note += esc(r.missedOut) + ' の退勤が押されていません。管理者に伝えてください。<br>Ngày ' + esc(r.missedOut) + ' chưa chấm tan làm. Hãy báo cho quản lý.';
-      if (r.missedIn) note += (note ? '<br>' : '') + '今日の出勤が押されていません。管理者に出勤時刻を伝えてください。<br>Hôm nay chưa chấm vào làm. Hãy báo giờ vào cho quản lý.';
+      if (r.missedOut) note += esc(md(r.missedOut)) + ' の退勤が押されていません。「月の記録」から修正を依頼してください。<br>Ngày ' + esc(md(r.missedOut).split('/').reverse().join('/')) + ' chưa chấm tan làm. Hãy gửi yêu cầu sửa ở "Bảng chấm công tháng".';
+      if (r.missedIn) note += (note ? '<br>' : '') + '今日の出勤が押されていません。「月の記録」から出勤の時刻を依頼してください。<br>Hôm nay chưa chấm vào làm. Hãy gửi yêu cầu sửa giờ vào ở "Bảng chấm công tháng".';
       if (r.result === 'already') {
-        showMsg('warn', ['出勤済みです（' + r.time + '）', 'Đã chấm vào làm lúc ' + r.time], note, !!note);
+        if (type === '出勤') showMsg('warn', ['出勤済みです（' + r.time + '）', 'Đã chấm vào làm lúc ' + r.time], note, !!note);
+        else showMsg('warn', ['退勤済みです（' + r.time + '）', 'Đã chấm tan làm lúc ' + r.time], note, !!note);
       } else if (type === '出勤') {
         showMsg('in', ['出勤 ' + r.time, 'Đã vào làm lúc ' + r.time], note, !!note);
       } else {
         showMsg('out', ['退勤 ' + r.time, 'Đã tan làm lúc ' + r.time + (r.work != null ? '（実働 ' + APP.minToHm(r.work) + '）' : '')], note, !!note);
       }
+      if (r.me && r.me.ok) { me = r.me; render(); return; }   // 打刻の応答に今の状態が入っている
       return APP.api({ action: 'me', token: token() }).then(function (m2) { if (m2.ok) { me = m2; render(); } });
     }).catch(function () {
-      showMsg('err', APP.errText('network'), 'もう一度押してください / Hãy bấm lại');
-    }).then(function () { busy = false; $('bIn').disabled = false; $('bOut').disabled = false; });
+      showMsg('err', APP.errText('network'), 'もう一度押してください / Hãy bấm lại', true);
+    }).then(function () { busy = false; btn.classList.remove('sending'); $('bIn').disabled = false; $('bOut').disabled = false; });
   }
 
-  $('bIn').onclick = function () { punch('出勤'); };
-  $('bOut').onclick = function () {
+  // 押す前の確認。退勤はいつも確認する。出勤は「今日はもう退勤済み」のときだけ確認する
+  var asking = '';
+  function ask(type) {
     var d = new Date(), hhmm = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
-    $('sq').textContent = hhmm + ' に退勤しますか？';
-    $('sqv').textContent = 'Xác nhận tan làm lúc ' + hhmm + '?';
-    var sub = $('ssub');
-    if (me && !me.working) { sub.style.display = ''; sub.innerHTML = '今日はまだ出勤が押されていません<br>Hôm nay bạn chưa chấm vào làm'; }
-    else sub.style.display = 'none';
+    var text = '', go = $('sGo');
+    asking = type;
+    if (type === '退勤') {
+      $('sq').textContent = hhmm + ' に退勤しますか？';
+      $('sqv').textContent = 'Xác nhận tan làm lúc ' + hhmm + '?';
+      go.textContent = '退勤する / Tan làm'; go.style.background = ''; go.style.color = '';
+      if (me && !me.working) {
+        text = me.doneOut
+          ? '本日は ' + esc(me.doneOut) + ' に退勤済みです。もう一度押すと「出勤漏れ」の記録が増えます。<br>Hôm nay bạn đã chấm tan làm lúc ' + esc(me.doneOut) + '. Bấm lại sẽ ghi thêm "quên chấm vào".'
+          : '今日はまだ出勤が押されていません。このまま退勤すると「出勤漏れ」になります。<br>Hôm nay bạn chưa chấm vào làm. Nếu tiếp tục sẽ ghi là "quên chấm vào".';
+      }
+    } else {
+      $('sq').textContent = 'もう一度 出勤しますか？';
+      $('sqv').textContent = 'Chấm vào làm lần nữa?';
+      go.textContent = '出勤する / Vào làm'; go.style.background = 'var(--ink)'; go.style.color = '#fff';
+      text = '本日は ' + esc(me.doneOut) + ' に退勤済みです。<br>Hôm nay bạn đã chấm tan làm lúc ' + esc(me.doneOut) + '.';
+    }
+    $('ssub').style.display = text ? '' : 'none'; $('ssub').innerHTML = text;
     $('sheet').style.display = 'flex';
-  };
-  $('sNo').onclick = function () { $('sheet').style.display = 'none'; };
-  $('sGo').onclick = function () { $('sheet').style.display = 'none'; punch('退勤'); };
+  }
+  function closeAsk() { $('sheet').style.display = 'none'; }
+  $('bIn').onclick = function () { if (me && !me.working && me.doneOut) ask('出勤'); else punch('出勤'); };
+  $('bOut').onclick = function () { ask('退勤'); };
+  $('sNo').onclick = closeAsk;
+  $('sheet').onclick = function (ev) { if (ev.target === $('sheet')) closeAsk(); };
+  $('sGo').onclick = function () { closeAsk(); punch(asking); };
 
-  // 画面に戻ってきたら状態を取り直す（日付またぎ・別端末での打刻に追従）
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && me) load(); });
-
+  // 画面に戻ってきたら状態を取り直す（日付またぎ・別端末での打刻に追従）。入力中の画面は触らない
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden || !me || busy) return;
+    if ($('main').style.display === 'none' || $('monthView').style.display !== 'none' || $('sheet').style.display === 'flex') return;
+    load();
+  });
   load();
 })();
 </script>

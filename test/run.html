@@ -230,6 +230,67 @@ try {
     (function (q) { return q.state === '却下' && q.note === 'その日は休み'; })(mm.requests.filter(function (q) { return q.id === rq2.id; })[0]));
   check('管理画面の未対応は0件に', api({ action: 'month', token: T, month: '2026-12' }).pendingRequests.length === 0);
 
+  // ---- 設定の入力チェック ----
+  T = login('K01', 'admin').token;
+  check('設定：始業時刻の形がおかしいと保存しない', (function (r) { return r.error === 'bad_setting' && r.field === '始業時刻'; })(api({ action: 'saveSettings', token: T, settings: { '始業時刻': '9時' } })));
+  check('設定：数字でない・範囲外は保存しない', api({ action: 'saveSettings', token: T, settings: { '休憩(分)': '-5' } }).error === 'bad_setting' &&
+    api({ action: 'saveSettings', token: T, settings: { '日付の切替時刻': '30' } }).field === '日付の切替時刻');
+  check('設定：いない社員IDは管理者にできない', api({ action: 'saveSettings', token: T, settings: { '管理者の社員ID': 'K01,E99' } }).field === '管理者の社員ID');
+  check('設定：正しい値は保存できる', api({ action: 'saveSettings', token: T, settings: { '始業時刻': '9:00', '始業前の出勤は始業から数える': 'はい', '休憩(分)': '60' } }).ok);
+  check('深夜1:00〜4:00の勤務は実働3:00（その日の始業9:00に合わせて0にしない）',
+    calc_(new Date('2026-12-27T01:00:00+09:00'), new Date('2026-12-27T04:00:00+09:00'), readSettings_()).work === 180);
+
+  // ---- 打刻の応答・勤務中の修正依頼・退勤の押し直し ----
+  at('2026-12-24T08:50:00');
+  p = api({ action: 'punch', token: t1, type: '出勤' });
+  check('打刻の応答に今の状態が入る', p.ok && p.me && p.me.working === true && p.me.openIn === '08:50', p.me);
+  var todayRec = p.me.recent[0];
+  check('退勤なしの依頼は、いま勤務中の記録だけ', api({ action: 'request', token: t1, date: rec0.date, recordId: rec0.id, in: '08:30', out: '', reason: 'x' }).error === 'out_required');
+  at('2026-12-24T10:00:00');
+  var rq3 = api({ action: 'request', token: t1, date: '2026-12-24', recordId: todayRec.id, in: '08:30', out: '', reason: '出勤を押すのが遅れた' });
+  check('勤務中は出勤だけ直す依頼ができる', rq3.ok, rq3);
+  check('これからの時刻は依頼できない', api({ action: 'request', token: t1, date: '2026-12-24', in: '09:00', out: '23:00', reason: 'x' }).error === 'future_date');
+  T = login('K01', 'admin').token;
+  var pr = api({ action: 'month', token: T, month: '2026-11' }).pendingRequests;
+  check('依頼には今の記録が付く（別の月を開いていても）', pr.length === 1 && !!pr[0].cur && pr[0].cur.in === '2026-12-24 08:50' && pr[0].out === '', pr);
+  check('承認できる', api({ action: 'resolveRequest', token: T, id: rq3.id, approve: true }).ok);
+  me = api({ action: 'me', token: t1 });
+  check('承認後も勤務中のまま・出勤だけ 8:30 に', me.working === true && me.openIn === '08:30', me);
+  at('2026-12-24T18:00:00');
+  p = api({ action: 'punch', token: t1, type: '退勤' });
+  check('退勤：実働 8:00・状態は退勤済み', p.work === 480 && p.me.working === false && p.me.doneOut === '18:00', p);
+  var nRec = ss.getSheetByName('打刻記録').getLastRow();
+  at('2026-12-24T18:03:00');
+  p = api({ action: 'punch', token: t1, type: '退勤' });
+  check('退勤の押し直し（10分以内）は記録を増やさない', p.result === 'already' && p.time === '18:00' && ss.getSheetByName('打刻記録').getLastRow() === nRec, p);
+  at('2026-12-24T19:00:00');
+  p = api({ action: 'punch', token: t1, type: '退勤' });
+  check('時間をあけた退勤は出勤漏れとして残る', p.result === 'done' && p.missedIn === true && ss.getSheetByName('打刻記録').getLastRow() === nRec + 1, p);
+
+  // ---- 前の日の勤務中・依頼の取り下げ ----
+  at('2026-12-25T08:55:00'); api({ action: 'punch', token: t1, type: '出勤' });
+  at('2026-12-26T12:00:00');
+  me = api({ action: 'me', token: t1 });
+  check('前の日から勤務中のままの記録は、本人には退勤漏れと見える', me.working === false && me.recent[0].date === '2026-12-25' && me.recent[0].state === '退勤漏れ', me.recent[0]);
+  mm = api({ action: 'myMonth', token: t1, month: '2026-12' });
+  check('月の記録でも退勤漏れ・今日の日付が返る', mm.today === '2026-12-26' && mm.records.filter(function (r) { return r.date === '2026-12-25'; })[0].state === '退勤漏れ');
+  var rq4 = api({ action: 'request', token: t1, date: '2026-12-25', recordId: me.recent[0].id, in: '08:55', out: '18:00', reason: '退勤を忘れた' });
+  check('他人の依頼は取り下げられない', rq4.ok && api({ action: 'cancelRequest', token: t3, id: rq4.id }).error === 'not_found');
+  check('自分の依頼を取り下げられる', api({ action: 'cancelRequest', token: t1, id: rq4.id }).ok);
+  mm = api({ action: 'myMonth', token: t1, month: '2026-12' });
+  check('取り下げた依頼は本人の画面から消え、もう一度依頼できる', !mm.requests.some(function (q) { return q.id === rq4.id; }) &&
+    api({ action: 'request', token: t1, date: '2026-12-25', recordId: me.recent[0].id, in: '08:55', out: '18:10', reason: '退勤を忘れた' }).ok);
+  check('対応済みの依頼は取り下げられない', api({ action: 'cancelRequest', token: t1, id: rq1.id }).error === 'already_done');
+
+  // ---- 管理者を兼ねる社員・ログインの延長 ----
+  var au3 = login('E03', 'auto');
+  check('管理者を兼ねる社員には打刻用のログインも返る', au3.ok && au3.admin === true && !!au3.staffToken && api({ action: 'me', token: au3.staffToken }).admin === true, au3);
+  check('社員だけの人には返らない', (function (r) { return r.ok && r.admin === false && !r.staffToken; })(login('E01', 'auto')) && api({ action: 'me', token: t1 }).admin === false);
+  check('ログインの残りが多いうちは延ばさない', !api({ action: 'me', token: t1 }).token);
+  at('2026-12-30T09:00:00');
+  var rn = api({ action: 'me', token: t1 });
+  check('残りが15日を切ると新しいログインを返す（使っている間は切れない）', !!rn.token && api({ action: 'me', token: rn.token }).ok);
+
   // ---- 退職・期限 ----
   T = login('K01', 'admin').token;
   api({ action: 'saveEmployee', token: T, employee: { id: 'E01', name: 'NGUYEN VAN AN', state: '退職' } });

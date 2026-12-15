@@ -48,6 +48,8 @@ var SESSION_HOURS_ADMIN = 8;
 var MAX_FAIL = 5;          // この回数間違えたら
 var LOCK_MIN = 15;         // この分数ロック
 var PIN_INIT = '1111';     // 新規登録・初期化したときの暗証番号（最初のログインで本人が変える）
+var RENEW_DAYS = 15;       // 社員のログインは残りがこの日数を切ったら自動で延ばす（使っている間は切れない）
+var DOUBLE_OUT_MIN = 10;   // 退勤してからこの分数以内の「退勤」は押し直しとみなす（出勤漏れの行を作らない）
 
 /* ============================== 入口 ============================== */
 
@@ -81,6 +83,7 @@ function route_(req) {
   if (a === 'changePin') return changePin_(req, ses);
   if (a === 'myMonth') return myMonth_(req, ses);
   if (a === 'request') return request_(req, ses);
+  if (a === 'cancelRequest') return cancelRequest_(req, ses);
   if (a === 'punch') {
     if (isInitialPin_(ses.emp)) return { ok: false, error: 'pin_change' };   // 初期の 1111 のままでは打刻させない
     return punch_(req, ses);
@@ -111,6 +114,7 @@ function route_(req) {
  */
 function setup() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (ss.setSpreadsheetTimeZone) ss.setSpreadsheetTimeZone(TZ);   // シートの表示も日本時間にそろえる
   var emp = ensureSheet_(ss, SH.EMP, EMP_H);
   emp.getRange('A:A').setNumberFormat('@');
   emp.getRange('I:I').setNumberFormat('@');
@@ -197,7 +201,10 @@ function login_(req) {
     if (wantAdmin && !isAdmin_(id)) { log_('管理ログイン', id, 'NG', '管理者でない'); return { ok: false, error: 'forbidden' }; }
     log_(wantAdmin ? '管理ログイン' : 'ログイン', id, 'OK', '');
     var ttl = wantAdmin ? SESSION_HOURS_ADMIN * 3600000 : SESSION_DAYS_STAFF * 86400000;
-    return { ok: true, token: issue_(emp, wantAdmin, ttl), id: id, name: emp.name, admin: wantAdmin, mustChange: isInitialPin_(emp) };
+    var out = { ok: true, token: issue_(emp, wantAdmin, ttl), id: id, name: emp.name, admin: wantAdmin, mustChange: isInitialPin_(emp) };
+    // 管理者を兼ねる社員が自分の打刻もできるよう、打刻用（30日）も一緒に返す
+    if (wantAdmin) out.staffToken = issue_(emp, false, SESSION_DAYS_STAFF * 86400000);
+    return out;
   } finally {
     lock.releaseLock();
   }
@@ -254,11 +261,16 @@ function checkSession_(token) {
   if (Number(b[3]) < Date.now()) return null;
   var emp = findEmployeeById_(b[0]);
   if (!emp || String(emp.pin).slice(-8) !== b[4]) return null;   // 再発行・削除で無効
-  return { id: b[0], name: emp.name, admin: b[2] === 'A', emp: emp };
+  return { id: b[0], name: emp.name, admin: b[2] === 'A', emp: emp, exp: Number(b[3]) };
 }
 
 function isAdmin_(id) {
-  return isInList_(id, readSettingsRaw_()['管理者の社員ID']);
+  return adminList_().indexOf(String(id).toUpperCase()) >= 0;
+}
+
+/** 管理者の社員ID（大文字）の一覧 */
+function adminList_() {
+  return String(readSettingsRaw_()['管理者の社員ID'] || '').toUpperCase().split(/[,、\s]+/).filter(String);
 }
 
 function isInList_(id, list) {
@@ -271,12 +283,27 @@ function isInList_(id, list) {
 function me_(ses) {
   var emp = ses.emp;
   if (emp.state !== '在籍') return { ok: false, error: 'retired' };
-  var s = readSettings_();
+  var out = meOf_(emp, readSettings_());
+  // 使っている間はログインが切れないよう、残りが少なくなったら延ばす（社員のみ）
+  if (!ses.admin && ses.exp - Date.now() < RENEW_DAYS * 86400000) out.token = issue_(emp, false, SESSION_DAYS_STAFF * 86400000);
+  return out;
+}
+
+function meOf_(emp, s) {
   var today = bizDate_(new Date(), s);
   var recent = recentRecordsOf_(sheet_(SH.REC), emp.id, 10);
+  recent.forEach(function (r) { staleToMiss_(r, today); });
   var open = recent.filter(function (r) { return r.state === '勤務中' && r.date === today; })[0] || null;
-  return { ok: true, id: emp.id, name: emp.name, mustChange: isInitialPin_(emp), today: today, working: !!open,
-    openIn: open ? open.in.slice(11) : '', recent: recent };
+  // 今日いちばん最後に退勤した記録（「退勤済み」の表示と、押し直しの確認に使う）
+  var done = recent.filter(function (r) { return r.date === today && r.out; })[0] || null;
+  return { ok: true, id: emp.id, name: emp.name, mustChange: isInitialPin_(emp), admin: isAdmin_(emp.id), today: today,
+    working: !!open, openIn: open ? open.in.slice(11) : '', doneOut: done ? done.out.slice(11) : '', recent: recent };
+}
+
+/** 前の日から「勤務中」のままの記録は、本人には「退勤漏れ」と見せる（シートは次の打刻で書き換わる） */
+function staleToMiss_(r, today) {
+  if (r.state === '勤務中' && r.date < today) r.state = '退勤漏れ';
+  return r;
 }
 
 function punch_(req, ses) {
@@ -305,29 +332,36 @@ function punch_(req, ses) {
       missed = last.row[R.DATE];
     }
 
+    var res;
     if (type === '出勤') {
       if (openToday) {
-        return { ok: true, result: 'already', type: '出勤', name: emp.name, time: fmt_(last.row[R.IN], 'HH:mm') };
+        res = { ok: true, result: 'already', type: '出勤', name: emp.name, time: fmt_(last.row[R.IN], 'HH:mm') };
+      } else {
+        sh.appendRow([newId_(), today, emp.id, emp.name, now, '', '勤務中', '', '', '', '', '', '', '']);
+        log_('出勤', emp.id, 'OK', fmt_(now, 'yyyy-MM-dd HH:mm:ss') + (missed ? ' 退勤漏れ:' + missed : ''));
+        res = { ok: true, result: 'done', type: '出勤', name: emp.name, time: fmt_(now, 'HH:mm'), missedOut: missed };
       }
-      sh.appendRow([newId_(), today, emp.id, emp.name, now, '', '勤務中', '', '', '', '', '', '', '']);
-      log_('出勤', emp.id, 'OK', fmt_(now, 'yyyy-MM-dd HH:mm:ss') + (missed ? ' 退勤漏れ:' + missed : ''));
-      return { ok: true, result: 'done', type: '出勤', name: emp.name, time: fmt_(now, 'HH:mm'), missedOut: missed };
-    }
-
-    // 退勤
-    if (openToday) {
+    } else if (openToday) {
+      // 退勤
       var inTime = last.row[R.IN];
       var calc = calc_(inTime, now, s);
       sh.getRange(last.rowNo, R.OUT + 1, 1, 4).setValues([[now, '完了', calc.work, calc.ot]]);
       log_('退勤', emp.id, 'OK', fmt_(now, 'yyyy-MM-dd HH:mm:ss'));
-      return { ok: true, result: 'done', type: '退勤', name: emp.name, time: fmt_(now, 'HH:mm'),
+      res = { ok: true, result: 'done', type: '退勤', name: emp.name, time: fmt_(now, 'HH:mm'),
         inTime: fmt_(inTime, 'HH:mm'), work: calc.work, missedOut: missed };
+    } else if (last && last.row[R.DATE] === today && last.row[R.OUT] instanceof Date &&
+        now.getTime() - last.row[R.OUT].getTime() < DOUBLE_OUT_MIN * 60000) {
+      // 退勤した直後の押し直し（電波が悪くて2回押した等）→ 出勤漏れの行を増やさない
+      res = { ok: true, result: 'already', type: '退勤', name: emp.name, time: fmt_(last.row[R.OUT], 'HH:mm') };
+    } else {
+      // 今日の出勤がない → 出勤漏れとして退勤だけ残す（本人の依頼か管理者の修正で出勤時刻を入れる）
+      sh.appendRow([newId_(), today, emp.id, emp.name, '', now, '出勤漏れ', '', '', '', '', '', '', '']);
+      log_('退勤', emp.id, '出勤漏れ', fmt_(now, 'yyyy-MM-dd HH:mm:ss'));
+      res = { ok: true, result: 'done', type: '退勤', name: emp.name, time: fmt_(now, 'HH:mm'),
+        missedIn: true, missedOut: missed };
     }
-    // 今日の出勤がない → 出勤漏れとして退勤だけ残す（管理者が出勤時刻を直す）
-    sh.appendRow([newId_(), today, emp.id, emp.name, '', now, '出勤漏れ', '', '', '', '', '', '', '']);
-    log_('退勤', emp.id, '出勤漏れ', fmt_(now, 'yyyy-MM-dd HH:mm:ss'));
-    return { ok: true, result: 'done', type: '退勤', name: emp.name, time: fmt_(now, 'HH:mm'),
-      missedIn: true, missedOut: missed };
+    res.me = meOf_(emp, s);   // 画面の更新用（もう一度問い合わせなくて済む）
+    return res;
   } finally {
     lock.releaseLock();
   }
@@ -393,7 +427,8 @@ function readSettings_() {
 /** 実働と残業（分）。始業前の出勤は設定により始業から数える。 */
 function calc_(inTime, outTime, s) {
   var start = inTime;
-  if (s.clampEarly) {
+  if (s.clampEarly && fmt_(inTime, 'yyyy-MM-dd') === bizDate_(inTime, s)) {
+    // 切替時刻より前（深夜）の出勤は前日の勤務の続きなので、始業には合わせない
     var startAt = atMinute_(fmt_(inTime, 'yyyy-MM-dd'), s.startMin);
     if (inTime < startAt) start = startAt;
   }
@@ -445,16 +480,21 @@ function adminMonth_(req) {
   var last = sh.getLastRow();
   var recs = [];
   var other = [];
+  var pend = readRequests_(null, 500).filter(function (q) { return q.state === '未対応'; });
+  var want = {};
+  pend.forEach(function (q) { if (q.recordId) want[q.recordId] = q; });
   if (last >= 2) {
     var vals = sh.getRange(2, 1, last - 1, REC_H.length).getValues();
     vals.forEach(function (r, i) {
       var d = ymd_(r[R.DATE]);
       if (d.indexOf(month) === 0) recs.push(recToObj_(r, i + 2));
       else if (r[R.STATE] === '退勤漏れ' || r[R.STATE] === '出勤漏れ' || r[R.STATE] === '勤務中') other.push(recToObj_(r, i + 2));
+      var q = want[String(r[R.ID])];
+      if (q) q.cur = recToObj_(r, i + 2);   // 依頼の対象になっている今の記録（別の月でも見えるように）
     });
   }
-  return { ok: true, month: month, records: recs, otherTodo: other, employees: readEmployees_(),
-    pendingRequests: readRequests_(null, 500).filter(function (q) { return q.state === '未対応'; }) };
+  return { ok: true, month: month, today: bizDate_(new Date(), readSettings_()), records: recs, otherTodo: other,
+    employees: readEmployees_(), pendingRequests: pend };
 }
 
 function findRecordRow_(sh, id) {
@@ -582,14 +622,16 @@ function myMonth_(req, ses) {
     });
   }
   var days = {}, work = 0, ot = 0, miss = 0;
+  var today = bizDate_(new Date(), readSettings_());
   recs.forEach(function (r) {
+    staleToMiss_(r, today);
     days[r.date] = 1;
     if (r.work !== null) work += r.work;
     if (r.ot !== null) ot += r.ot;
     if (r.state === '退勤漏れ' || r.state === '出勤漏れ') miss++;
   });
-  var reqs = readRequests_(ses.id, 300).filter(function (q) { return q.date.indexOf(month) === 0; });
-  return { ok: true, month: month, records: recs, requests: reqs,
+  var reqs = readRequests_(ses.id, 300).filter(function (q) { return q.date.indexOf(month) === 0 && q.state !== '取下げ'; });
+  return { ok: true, month: month, today: today, records: recs, requests: reqs,
     totals: { days: Object.keys(days).length, work: work, ot: ot, miss: miss } };
 }
 
@@ -599,18 +641,23 @@ function request_(req, ses) {
   var tin = String(req.in || '').trim(), tout = String(req.out || '').trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, error: 'bad_request' };
   if (!reason) return { ok: false, error: 'reason_required' };
-  if (!/^\d{1,2}:\d{2}$/.test(tin) || !/^\d{1,2}:\d{2}$/.test(tout)) return { ok: false, error: 'time_format' };
+  if (!/^\d{1,2}:\d{2}$/.test(tin) || (tout && !/^\d{1,2}:\d{2}$/.test(tout))) return { ok: false, error: 'time_format' };
   var s = readSettings_(), today = bizDate_(new Date(), s);
   if (date > today) return { ok: false, error: 'future_date' };
   if (date < fmt_(new Date(Date.now() - 62 * 86400000), 'yyyy-MM-dd')) return { ok: false, error: 'too_old' };
-  var inT = parseDt_(date + ' ' + tin), outT = parseDt_(date + ' ' + tout);
-  if (!inT || !outT) return { ok: false, error: 'time_format' };
-  if (outT <= inT) outT = new Date(outT.getTime() + 86400000);   // 夜勤：翌日の退勤
-  var recId = String(req.recordId || '');
+  var recId = String(req.recordId || ''), rec = null;
   if (recId) {
     var rs = sheet_(SH.REC), row = findRecordRow_(rs, recId);
-    if (!row || String(rs.getRange(row, R.EMP + 1).getValue()) !== ses.id) return { ok: false, error: 'not_found' };
+    if (row) rec = rs.getRange(row, 1, 1, REC_H.length).getValues()[0];
+    if (!rec || String(rec[R.EMP]) !== ses.id || rec[R.STATE] === '取消') return { ok: false, error: 'not_found' };
   }
+  // 退勤なしで依頼できるのは、いま勤務中の記録の「出勤だけ直したい」とき
+  var working = rec && rec[R.STATE] === '勤務中' && ymd_(rec[R.DATE]) === today;
+  if (!tout && !working) return { ok: false, error: 'out_required' };
+  var inT = parseDt_(date + ' ' + tin), outT = tout ? parseDt_(date + ' ' + tout) : null;
+  if (!inT || (tout && !outT)) return { ok: false, error: 'time_format' };
+  if (outT && outT <= inT) outT = new Date(outT.getTime() + 86400000);   // 夜勤：翌日の退勤
+  if (inT.getTime() > Date.now() || (outT && outT.getTime() > Date.now())) return { ok: false, error: 'future_date' };
   var lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
@@ -627,6 +674,25 @@ function request_(req, ses) {
   }
 }
 
+/** 社員：まだ対応されていない自分の依頼を取り下げる */
+function cancelRequest_(req, ses) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    var sh = reqSheet_(), row = req.id ? findRecordRow_(sh, req.id) : 0;
+    if (!row) return { ok: false, error: 'not_found' };
+    var q = reqToObj_(sh.getRange(row, 1, 1, REQ_H.length).getValues()[0], row);
+    if (q.empId !== ses.id) return { ok: false, error: 'not_found' };
+    if (q.state !== '未対応') return { ok: false, error: 'already_done' };
+    sh.getRange(row, Q.STATE + 1, 1, 4).setNumberFormat('@')
+      .setValues([['取下げ', ses.name, fmt_(new Date(), 'yyyy-MM-dd HH:mm'), '本人が取り下げ']]);
+    log_('依頼取下げ', ses.id, 'OK', q.id + ' ' + q.date);
+    return { ok: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 /** 管理：依頼を承認（記録に反映）または却下 */
 function adminResolve_(req, ses) {
   var sh = reqSheet_(), row = findRecordRow_(sh, req.id);
@@ -635,6 +701,10 @@ function adminResolve_(req, ses) {
   if (q.state !== '未対応') return { ok: false, error: 'already_done' };
   var note = String(req.note || '').trim();
   if (req.approve) {
+    if (q.recordId) {
+      var rs = sheet_(SH.REC), rr = findRecordRow_(rs, q.recordId);
+      if (!rr || rs.getRange(rr, R.STATE + 1).getValue() === '取消') return { ok: false, error: 'record_gone' };
+    }
     var why = '本人依頼：' + q.reason;
     var r = q.recordId ? adminFix_({ id: q.recordId, in: q.in, out: q.out, reason: why }, ses)
       : adminAddRecord_({ empId: q.empId, in: q.in, out: q.out, reason: why }, ses);
@@ -662,10 +732,11 @@ function empRows_() {
 }
 
 function readEmployees_() {
+  var admins = adminList_();
   return empRows_().filter(function (r) { return r[E.ID]; }).map(function (r) {
     return { id: String(r[E.ID]), name: r[E.NAME], roma: r[E.ROMA], dept: r[E.DEPT],
       state: r[E.STATE], email: r[E.MAIL], memo: r[E.MEMO], hasPin: !!r[E.PIN],
-      pinInitial: !!r[E.PIN] && String(r[E.PIN]) === pinHash_(String(r[E.ID]), PIN_INIT), admin: isAdmin_(r[E.ID]),
+      pinInitial: !!r[E.PIN] && String(r[E.PIN]) === pinHash_(String(r[E.ID]), PIN_INIT), admin: admins.indexOf(String(r[E.ID]).toUpperCase()) >= 0,
       locked: r[E.LOCK] instanceof Date && r[E.LOCK].getTime() > Date.now() };
   });
 }
@@ -755,6 +826,8 @@ function adminSaveSettings_(req, ses) {
   if ('管理者の社員ID' in input && !isInList_(ses.id, input['管理者の社員ID'])) {
     return { ok: false, error: 'self_admin' }; // 自分を管理者から外して締め出されるのを防ぐ
   }
+  var bad = badSetting_(input);
+  if (bad) return { ok: false, error: 'bad_setting', field: bad };
   var sh = sheet_(SH.SET);
   var last = sh.getLastRow();
   var keys = last >= 2 ? sh.getRange(2, 1, last - 1, 1).getValues().map(function (r) { return r[0]; }) : [];
@@ -768,6 +841,30 @@ function adminSaveSettings_(req, ses) {
   });
   log_('設定変更', ses.id, 'OK', JSON.stringify(input));
   return { ok: true, settings: readSettingsRaw_() };
+}
+
+/** 設定の値がおかしければ、その項目名を返す（正しければ ''）。まちがった値で計算が静かに狂うのを防ぐ */
+function badSetting_(input) {
+  function int(k, min, max) {
+    if (!(k in input)) return true;
+    var v = String(input[k]).trim();
+    return /^\d+$/.test(v) && Number(v) >= min && Number(v) <= max;
+  }
+  if ('始業時刻' in input) {
+    var m = String(input['始業時刻']).trim().match(/^(\d{1,2}):(\d{2})$/);
+    if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return '始業時刻';
+  }
+  if (!int('所定労働時間(分)', 1, 1440)) return '所定労働時間(分)';
+  if (!int('休憩(分)', 0, 600)) return '休憩(分)';
+  if (!int('休憩が入る拘束時間(分)', 0, 1440)) return '休憩が入る拘束時間(分)';
+  if (!int('日付の切替時刻', 0, 12)) return '日付の切替時刻';
+  var k = '始業前の出勤は始業から数える';
+  if (k in input && ['はい', 'いいえ'].indexOf(String(input[k]).trim()) < 0) return k;
+  if ('管理者の社員ID' in input) {
+    var ids = String(input['管理者の社員ID']).toUpperCase().split(/[,、\s]+/).filter(String);
+    if (!ids.length || ids.some(function (id) { return !findEmployeeById_(id); })) return '管理者の社員ID';
+  }
+  return '';
 }
 
 /* ============================== 共通 ============================== */
