@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#ffffff">
+<title>勤怠打刻 / Chấm công</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; }
+  body {
+    font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif;
+    background: #f4f5f7; color: #1f2329; min-height: 100vh;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 16px; padding-top: max(10px, env(safe-area-inset-top));
+    background: #fff; border-bottom: 1px solid #dfe1e5;
+  }
+  header .title { font-weight: 700; font-size: 16px; }
+  header .title small { font-weight: 400; color: #5f6368; margin-left: 6px; font-size: 12px; }
+  header button { background: none; border: 0; color: #5f6368; font-size: 13px; padding: 6px; }
+  .wrap { max-width: 480px; margin: 0 auto; padding: 16px; }
+  .card { background: #fff; border: 1px solid #dfe1e5; border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+  .who { display: flex; justify-content: space-between; align-items: baseline; }
+  .who .nm { font-size: 18px; font-weight: 700; }
+  .who .id { color: #80868b; font-size: 12px; }
+  .clock { text-align: center; margin: 8px 0 4px; }
+  #date { color: #5f6368; font-size: 15px; }
+  #time { font-size: 56px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 1px; line-height: 1.15; }
+  #state { text-align: center; font-size: 15px; padding: 8px; border-radius: 8px; margin-top: 6px; }
+  #state.work { background: #e8f0fe; color: #174ea6; }
+  #state.off { background: #f1f3f4; color: #5f6368; }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .pbtn {
+    border: 0; border-radius: 14px; padding: 22px 8px; color: #fff; font-family: inherit; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 2px; transition: transform .05s, opacity .2s;
+  }
+  .pbtn:active { transform: scale(.97); }
+  .pbtn .jp { font-size: 30px; font-weight: 800; }
+  .pbtn .vn { font-size: 15px; font-weight: 600; opacity: .95; }
+  .pbtn.in { background: #1a73e8; }
+  .pbtn.out { background: #d93025; }
+  .pbtn.dim { opacity: .38; }
+  .pbtn:disabled { opacity: .3; cursor: default; }
+  #msg { display: none; text-align: center; padding: 14px; border-radius: 10px; margin-bottom: 14px; font-size: 16px; }
+  #msg .big { font-size: 26px; font-weight: 800; }
+  #msg.in { display: block; background: #e8f0fe; color: #174ea6; border: 1px solid #1a73e8; }
+  #msg.out { display: block; background: #fce8e6; color: #a50e0e; border: 1px solid #d93025; }
+  #msg.warn { display: block; background: #fef7e0; color: #7a5200; border: 1px solid #f9ab00; }
+  #msg.err { display: block; background: #fff; color: #a50e0e; border: 1px solid #d93025; }
+  #msg .note { font-size: 14px; margin-top: 6px; }
+  h2 { font-size: 13px; color: #5f6368; font-weight: 600; margin: 0 0 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  td { padding: 7px 4px; border-bottom: 1px solid #f1f3f4; font-variant-numeric: tabular-nums; }
+  td.st { text-align: right; font-size: 12px; }
+  .st-miss { color: #c5221f; font-weight: 600; }
+  .muted { color: #80868b; font-size: 12px; }
+  #login { text-align: center; padding: 32px 16px; }
+  #login p { color: #3c4043; line-height: 1.7; }
+  #gbtn { display: flex; justify-content: center; margin: 18px 0 8px; min-height: 44px; }
+  .err { color: #c5221f; margin-top: 10px; line-height: 1.6; }
+  /* 確認シート */
+  #sheet { position: fixed; inset: 0; background: rgba(32,33,36,.45); display: none; align-items: flex-end; justify-content: center; z-index: 10; }
+  #sheet .box { background: #fff; width: 100%; max-width: 480px; border-radius: 16px 16px 0 0; padding: 20px 16px; padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+  #sheet .q { font-size: 20px; font-weight: 700; text-align: center; }
+  #sheet .qv { text-align: center; color: #5f6368; margin: 4px 0 6px; }
+  #sheet .sub { text-align: center; color: #7a5200; background: #fef7e0; border-radius: 8px; padding: 8px; font-size: 14px; margin: 8px 0; }
+  #sheet .row { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; margin-top: 14px; }
+  #sheet button { font-family: inherit; font-size: 17px; padding: 14px; border-radius: 10px; border: 1px solid #c4c7c5; background: #fff; }
+  #sheet button.go { border: 0; color: #fff; background: #d93025; font-weight: 700; }
+</style>
+</head>
+<body>
+<header>
+  <div class="title">勤怠打刻<small>Chấm công</small></div>
+  <button id="logout" style="display:none">ログアウト / Đăng xuất</button>
+</header>
+
+<div class="wrap">
+  <!-- ログイン -->
+  <div id="login" class="card" style="display:none">
+    <div style="font-size:18px;font-weight:700">会社のGoogleアカウントでログイン</div>
+    <div class="muted" style="margin-top:4px">Đăng nhập bằng tài khoản Google của công ty</div>
+    <div id="gbtn"></div>
+    <p class="muted">一度ログインすると、このスマホでは30日間そのまま使えます。<br>Sau khi đăng nhập, bạn có thể dùng trong 30 ngày trên điện thoại này.</p>
+    <div class="err" id="loginErr"></div>
+  </div>
+
+  <!-- 打刻 -->
+  <div id="main" style="display:none">
+    <div class="card">
+      <div class="who"><span class="nm" id="nm"></span><span class="id" id="eid"></span></div>
+      <div class="clock">
+        <div id="date"></div>
+        <div id="time">--:--</div>
+      </div>
+      <div id="state" class="off">確認中… / Đang tải…</div>
+    </div>
+
+    <div id="msg"></div>
+
+    <div class="btns" style="margin-bottom:14px">
+      <button class="pbtn in" id="bIn"><span class="jp">出勤</span><span class="vn">VÀO LÀM</span></button>
+      <button class="pbtn out" id="bOut"><span class="jp">退勤</span><span class="vn">TAN LÀM</span></button>
+    </div>
+
+    <div class="card">
+      <h2>最近の記録 / Lịch sử gần đây</h2>
+      <table id="hist"></table>
+      <div class="muted" style="margin-top:8px">間違いや押し忘れは管理者に伝えてください。<br>Nếu chấm sai hoặc quên chấm, hãy báo cho quản lý.</div>
+    </div>
+  </div>
+</div>
+
+<div id="sheet"><div class="box">
+  <div class="q" id="sq"></div>
+  <div class="qv" id="sqv"></div>
+  <div class="sub" id="ssub" style="display:none"></div>
+  <div class="row"><button id="sNo">やめる / Hủy</button><button class="go" id="sGo">退勤する / Tan làm</button></div>
+</div></div>
+
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = APP.esc;
+  var TOKEN = 'dk_staff_token';
+  var WD = ['日', '月', '火', '水', '木', '金', '土'];
+  var WD_VN = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+  var me = null, busy = false;
+
+  function tick() {
+    var d = new Date();
+    $('date').textContent = (d.getMonth() + 1) + '月' + d.getDate() + '日（' + WD[d.getDay()] + '） ・ ' + WD_VN[d.getDay()] + ', ' + d.getDate() + '/' + (d.getMonth() + 1);
+    $('time').textContent = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ':' + ('0' + d.getSeconds()).slice(-2);
+  }
+  tick(); setInterval(tick, 1000);
+
+  function token() { return localStorage.getItem(TOKEN) || ''; }
+
+  function showLogin(errCode) {
+    $('main').style.display = 'none'; $('logout').style.display = 'none'; $('login').style.display = '';
+    if (errCode) { var e = APP.errText(errCode); $('loginErr').innerHTML = esc(e[0]) + '<br>' + esc(e[1]); }
+    APP.googleButton($('gbtn'), function (idToken) {
+      $('loginErr').textContent = '確認中… / Đang xác minh…';
+      APP.api({ action: 'login', idToken: idToken }).then(function (r) {
+        if (!r.ok) {
+          var e = APP.errText(r.error);
+          $('loginErr').innerHTML = esc(e[0]) + '<br>' + esc(e[1]) + (r.email ? '<br><span class="muted">' + esc(r.email) + '</span>' : '');
+          return;
+        }
+        localStorage.setItem(TOKEN, r.token);
+        $('loginErr').textContent = '';
+        load();
+      }).catch(function () { var e = APP.errText('network'); $('loginErr').innerHTML = esc(e[0]) + '<br>' + esc(e[1]); });
+    });
+  }
+
+  $('logout').onclick = function () {
+    if (!confirm('ログアウトしますか？ / Đăng xuất?')) return;
+    localStorage.removeItem(TOKEN); location.reload();
+  };
+
+  function load() {
+    if (!token()) { showLogin(); return; }
+    APP.api({ action: 'me', token: token() }).then(function (r) {
+      if (!r.ok) {
+        if (r.error === 'auth' || r.error === 'not_registered' || r.error === 'retired') { localStorage.removeItem(TOKEN); showLogin(r.error === 'auth' ? '' : r.error); return; }
+        showMsg('err', APP.errText(r.error)); return;
+      }
+      me = r; render();
+    }).catch(function () {
+      $('login').style.display = 'none'; $('main').style.display = '';
+      showMsg('err', APP.errText('network'));
+    });
+  }
+
+  function render() {
+    $('login').style.display = 'none'; $('main').style.display = ''; $('logout').style.display = '';
+    $('nm').textContent = me.name; $('eid').textContent = me.id;
+    var st = $('state');
+    if (me.working) { st.className = 'work'; st.textContent = '勤務中（' + me.openIn + '〜） / Đang làm việc'; }
+    else {
+      var done = me.recent.filter(function (r) { return r.date === me.today && r.out; })[0];
+      st.className = 'off';
+      st.textContent = done ? '本日は退勤済み（' + (done.in.slice(11) || '--:--') + '〜' + done.out.slice(11) + '） / Đã tan làm'
+        : '出勤していません / Chưa vào làm';
+    }
+    $('bIn').classList.toggle('dim', me.working);
+    $('bOut').classList.toggle('dim', !me.working);
+    var LBL = { '完了': '', '勤務中': '勤務中', '退勤漏れ': '退勤漏れ', '出勤漏れ': '出勤漏れ', '修正済': '修正済', '手入力': '手入力' };
+    $('hist').innerHTML = me.recent.length ? me.recent.map(function (r) {
+      var p = r.date.split('-'), d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+      var miss = r.state === '退勤漏れ' || r.state === '出勤漏れ';
+      return '<tr><td>' + Number(p[1]) + '/' + Number(p[2]) + '（' + WD[d.getDay()] + '）</td><td>' + esc(r.in.slice(11) || '--:--') + ' 〜 ' + esc(r.out.slice(11) || '--:--') +
+        '</td><td class="st' + (miss ? ' st-miss' : '') + '">' + esc(LBL[r.state] !== undefined ? LBL[r.state] : r.state) + '</td></tr>';
+    }).join('') : '<tr><td class="muted">まだ記録がありません / Chưa có dữ liệu</td></tr>';
+  }
+
+  var msgTimer;
+  function showMsg(cls, lines, note, keep) {
+    var m = $('msg');
+    m.className = cls;
+    m.innerHTML = '<div class="big">' + esc(lines[0]) + '</div><div>' + esc(lines[1] || '') + '</div>' + (note ? '<div class="note">' + note + '</div>' : '');
+    clearTimeout(msgTimer);
+    if (!keep) msgTimer = setTimeout(function () { m.className = ''; }, 8000);
+  }
+
+  function punch(type) {
+    if (busy) return;
+    busy = true; $('bIn').disabled = true; $('bOut').disabled = true;
+    APP.api({ action: 'punch', type: type, token: token() }).then(function (r) {
+      if (!r.ok) {
+        if (r.error === 'auth') { localStorage.removeItem(TOKEN); showLogin(); return; }
+        showMsg('err', APP.errText(r.error)); return;
+      }
+      if (navigator.vibrate) navigator.vibrate(type === '出勤' ? 60 : [60, 60, 60]);
+      var note = '';
+      if (r.missedOut) note += esc(r.missedOut) + ' の退勤が押されていません。管理者に伝えてください。<br>Ngày ' + esc(r.missedOut) + ' chưa chấm tan làm. Hãy báo cho quản lý.';
+      if (r.missedIn) note += (note ? '<br>' : '') + '今日の出勤が押されていません。管理者に出勤時刻を伝えてください。<br>Hôm nay chưa chấm vào làm. Hãy báo giờ vào cho quản lý.';
+      if (r.result === 'already') {
+        showMsg('warn', ['出勤済みです（' + r.time + '）', 'Đã chấm vào làm lúc ' + r.time], note, !!note);
+      } else if (type === '出勤') {
+        showMsg('in', ['出勤 ' + r.time, 'Đã vào làm lúc ' + r.time], note, !!note);
+      } else {
+        showMsg('out', ['退勤 ' + r.time, 'Đã tan làm lúc ' + r.time + (r.work != null ? '（実働 ' + APP.minToHm(r.work) + '）' : '')], note, !!note);
+      }
+      return APP.api({ action: 'me', token: token() }).then(function (m2) { if (m2.ok) { me = m2; render(); } });
+    }).catch(function () {
+      showMsg('err', APP.errText('network'), 'もう一度押してください / Hãy bấm lại');
+    }).then(function () { busy = false; $('bIn').disabled = false; $('bOut').disabled = false; });
+  }
+
+  $('bIn').onclick = function () { punch('出勤'); };
+  $('bOut').onclick = function () {
+    var d = new Date(), hhmm = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    $('sq').textContent = hhmm + ' に退勤しますか？';
+    $('sqv').textContent = 'Xác nhận tan làm lúc ' + hhmm + '?';
+    var sub = $('ssub');
+    if (me && !me.working) { sub.style.display = ''; sub.innerHTML = '今日はまだ出勤が押されていません<br>Hôm nay bạn chưa chấm vào làm'; }
+    else sub.style.display = 'none';
+    $('sheet').style.display = 'flex';
+  };
+  $('sNo').onclick = function () { $('sheet').style.display = 'none'; };
+  $('sGo').onclick = function () { $('sheet').style.display = 'none'; punch('退勤'); };
+
+  // 画面に戻ってきたら状態を取り直す（日付またぎ・別端末での打刻に追従）
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && me) load(); });
+
+  load();
+})();
+</script>
+</body>
+</html>
