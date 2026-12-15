@@ -64,9 +64,15 @@
   Sheet.prototype.getDataRange = function () { return new Range(this, 1, 1, Math.max(1, this.getLastRow()), Math.max(1, this.getLastColumn())); };
   Sheet.prototype.appendRow = function (row) {
     var d = this._d(); var at = this.getLastRow();
-    d[at] = row.map(function (v) { return v === undefined ? '' : v; }); save(); return this;
+    d[at] = row.map(function (v) { return v === undefined ? '' : sheetVal(v); }); save(); return this;
   };
   Sheet.prototype.setFrozenRows = function () { return this; };
+
+  // 本物のスプレッドシートと同じく、'2026-12-15' のような文字列は日付型に変わる
+  function sheetVal(v) {
+    var m = typeof v === 'string' && v.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return m ? new RealDate(RealDate.UTC(+m[1], +m[2] - 1, +m[3]) - 9 * 3600000) : v;
+  }
 
   function Range(sh, r, c, nr, nc) { this.sh = sh; this.r = r; this.c = c; this.nr = nr; this.nc = nc; }
   Range.prototype.getValues = function () {
@@ -94,7 +100,7 @@
       var ri = this.r - 1 + i; d[ri] = d[ri] || [];
       for (var j = 0; j < this.nc; j++) {
         var v = vals[i][j];
-        d[ri][this.c - 1 + j] = v instanceof RealDate ? new Date(v.getTime()) : (v === undefined ? '' : v);
+        d[ri][this.c - 1 + j] = v instanceof RealDate ? new Date(v.getTime()) : (v === undefined ? '' : sheetVal(v));
       }
       for (var k = 0; k < d[ri].length; k++) if (d[ri][k] === undefined) d[ri][k] = '';
     }

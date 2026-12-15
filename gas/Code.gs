@@ -342,6 +342,7 @@ function lastRecordOf_(sh, empId) {
   var vals = sh.getRange(start, 1, n, REC_H.length).getValues();
   for (var i = vals.length - 1; i >= 0; i--) {
     if (String(vals[i][R.EMP]) === empId && vals[i][R.STATE] !== '取消') {
+      vals[i][R.DATE] = ymd_(vals[i][R.DATE]);
       return { rowNo: start + i, row: vals[i] };
     }
   }
@@ -424,9 +425,12 @@ function parseDt_(s) {
 
 function dt_(v) { return v instanceof Date ? fmt_(v, 'yyyy-MM-dd HH:mm') : ''; }
 
+/** 日付のセル → 'yyyy-MM-dd'。スプレッドシートは '2026-12-15' と書くと日付型に変えてしまうので、読むときにそろえる */
+function ymd_(v) { return v instanceof Date ? fmt_(v, 'yyyy-MM-dd') : String(v === null || v === undefined ? '' : v); }
+
 function recToObj_(r, rowNo) {
   return {
-    id: String(r[R.ID]), date: String(r[R.DATE]), empId: String(r[R.EMP]), name: r[R.NAME],
+    id: String(r[R.ID]), date: ymd_(r[R.DATE]), empId: String(r[R.EMP]), name: r[R.NAME],
     in: dt_(r[R.IN]), out: dt_(r[R.OUT]), state: r[R.STATE],
     work: r[R.WORK] === '' ? null : Number(r[R.WORK]),
     ot: r[R.OT] === '' ? null : Number(r[R.OT]), note: r[R.NOTE],
@@ -444,7 +448,7 @@ function adminMonth_(req) {
   if (last >= 2) {
     var vals = sh.getRange(2, 1, last - 1, REC_H.length).getValues();
     vals.forEach(function (r, i) {
-      var d = String(r[R.DATE]);
+      var d = ymd_(r[R.DATE]);
       if (d.indexOf(month) === 0) recs.push(recToObj_(r, i + 2));
       else if (r[R.STATE] === '退勤漏れ' || r[R.STATE] === '出勤漏れ' || r[R.STATE] === '勤務中') other.push(recToObj_(r, i + 2));
     });
@@ -574,7 +578,7 @@ function myMonth_(req, ses) {
   var sh = sheet_(SH.REC), last = sh.getLastRow(), recs = [];
   if (last >= 2) {
     sh.getRange(2, 1, last - 1, REC_H.length).getValues().forEach(function (r, i) {
-      if (String(r[R.EMP]) === ses.id && String(r[R.DATE]).indexOf(month) === 0 && r[R.STATE] !== '取消') recs.push(recToObj_(r, i + 2));
+      if (String(r[R.EMP]) === ses.id && ymd_(r[R.DATE]).indexOf(month) === 0 && r[R.STATE] !== '取消') recs.push(recToObj_(r, i + 2));
     });
   }
   var days = {}, work = 0, ot = 0, miss = 0;
