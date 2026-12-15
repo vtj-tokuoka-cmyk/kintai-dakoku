@@ -75,6 +75,10 @@
 
   var ERR = {
     pin_change: ['最初に暗証番号を変えてください', 'Vui lòng đổi mã PIN trước'],
+    future_date: ['これからの日付は依頼できません', 'Không thể yêu cầu cho ngày trong tương lai'],
+    too_old: ['2か月より前の日付は管理者に直接伝えてください', 'Ngày quá 2 tháng, hãy báo trực tiếp cho quản lý'],
+    already_requested: ['この日はすでに依頼中です', 'Ngày này đã có yêu cầu đang chờ'],
+    already_done: ['この依頼はもう対応済みです', 'Yêu cầu này đã được xử lý'],
     pin_format: ['暗証番号は数字4桁にしてください', 'Mã PIN phải là 4 chữ số'],
     pin_mismatch: ['2回の入力が違います', 'Hai lần nhập không giống nhau'],
     pin_same_init: ['1111 以外の番号にしてください', 'Hãy chọn số khác 1111'],

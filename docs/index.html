@@ -92,6 +92,31 @@
   #sheet .row { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; margin-top: 18px; }
   #sheet button { font-family: inherit; font-size: 16px; padding: 15px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--ink2); letter-spacing: .08em; }
   #sheet button.go { border: 0; color: var(--biscuit-ink); background: var(--biscuit); font-weight: 600; }
+  /* 月の記録 */
+  .wide { display: block; width: 100%; font-family: inherit; font-size: 15px; font-weight: 600; padding: 15px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink); letter-spacing: .1em; margin-bottom: 18px; }
+  .wide small { display: block; font-weight: 400; font-size: 12px; color: var(--mist); letter-spacing: .06em; }
+  .mnav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .mnav button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--ink); font-size: 18px; font-family: inherit; }
+  .mnav .m { font-size: 18px; font-weight: 600; letter-spacing: .12em; text-align: center; }
+  .tot { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; }
+  .tot div { background: var(--paper); border-radius: 14px; padding: 10px 2px; }
+  .tot b { display: block; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tot span { font-size: 11px; color: var(--mist); line-height: 1.4; display: block; letter-spacing: .02em; }
+  .days td { padding: 12px 2px; vertical-align: top; }
+  .days tr.tap { cursor: pointer; }
+  .days tr.tap:active td { background: var(--paper); }
+  .days .d { width: 64px; white-space: nowrap; }
+  .days td.st { white-space: nowrap; }
+  .days .sun { color: var(--alert); } .days .sat { color: var(--ink2); }
+  .days .none { color: #c3c9cd; }
+  .rq { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 999px; margin-top: 4px; letter-spacing: .04em; }
+  .rq.wait { background: #efe9e1; color: var(--biscuit-ink); }
+  .rq.ok { background: var(--ink); color: #fff; }
+  .rq.ng { background: #f7ece8; color: var(--alert); }
+  .reqf label { display: block; font-size: 13px; color: var(--ink2); margin: 12px 0 6px; letter-spacing: .06em; }
+  .reqf input, .reqf textarea { width: 100%; font-size: 18px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; font-family: inherit; color: var(--ink); background: var(--paper); }
+  .reqf textarea { font-size: 15px; min-height: 76px; }
+  .reqf .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 </style>
 </head>
 <body>
@@ -138,12 +163,48 @@
       <button class="pbtn out" id="bOut"><span class="jp">退勤</span><span class="vn">TAN LÀM</span></button>
     </div>
 
+    <button class="wide" id="monthOpen">月の記録・修正の依頼<small>Bảng chấm công tháng ・ Yêu cầu sửa</small></button>
+
     <div class="card">
       <h2>最近の記録<span class="lbl">( Lịch sử gần đây )</span></h2>
       <table id="hist"></table>
-      <div class="muted" style="margin-top:8px">間違いや押し忘れは管理者に伝えてください。<br>Nếu chấm sai hoặc quên chấm, hãy báo cho quản lý.</div>
+      <div class="muted" style="margin-top:8px">間違いや押し忘れは「月の記録」から修正を依頼してください。<br>Nếu chấm sai hoặc quên chấm, hãy gửi yêu cầu sửa ở "Bảng chấm công tháng".</div>
     </div>
     <div style="text-align:center"><button id="pinOpen" style="background:none;border:0;color:var(--mist);font-family:inherit;font-size:12px;text-decoration:underline;letter-spacing:.06em">暗証番号を変える / Đổi mã PIN</button></div>
+  </div>
+</div>
+
+<!-- 月の記録 -->
+<div class="wrap" id="monthView" style="display:none;padding-top:0">
+  <button class="wide" id="monthBack" style="text-align:left">‹ 打刻にもどる<small>Quay lại chấm công</small></button>
+  <div class="card">
+    <div class="mnav"><button id="mPrev" aria-label="前の月">‹</button><div class="m" id="mLabel"></div><button id="mNext" aria-label="次の月">›</button></div>
+    <div class="tot" id="mTot"></div>
+  </div>
+  <div class="card">
+    <div class="muted" style="margin:-4px 0 6px">直したい日をタップして、修正を依頼してください。<br>Chạm vào ngày cần sửa để gửi yêu cầu.</div>
+    <table class="days" id="mDays"></table>
+  </div>
+</div>
+
+<!-- 修正の依頼 -->
+<div id="reqSheet" style="position:fixed;inset:0;background:rgba(61,74,83,.5);display:none;align-items:flex-end;justify-content:center;z-index:11">
+  <div class="box reqf" style="background:#fff;width:100%;max-width:460px;border-radius:28px 28px 0 0;padding:24px 20px;padding-bottom:max(24px, env(safe-area-inset-bottom));max-height:92vh;overflow:auto">
+    <div style="font-size:18px;font-weight:600;text-align:center;letter-spacing:.1em">修正の依頼</div>
+    <div class="lbl" style="text-align:center">( Yêu cầu sửa chấm công )</div>
+    <div id="rqDate" style="text-align:center;margin-top:10px;font-weight:600"></div>
+    <div id="rqNow" class="muted" style="text-align:center"></div>
+    <div class="two">
+      <div><label>正しい出勤<br>Giờ vào đúng</label><input type="time" id="rqIn"></div>
+      <div><label>正しい退勤<br>Giờ tan làm đúng</label><input type="time" id="rqOut"></div>
+    </div>
+    <label>理由 / Lý do</label>
+    <textarea id="rqReason" placeholder="例：退勤を押し忘れた / Ví dụ: Quên chấm tan làm"></textarea>
+    <div class="err" id="rqErr"></div>
+    <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:16px">
+      <button id="rqNo" style="font-family:inherit;font-size:15px;padding:14px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink2)">やめる / Hủy</button>
+      <button id="rqGo" style="font-family:inherit;font-size:15px;padding:14px;border-radius:999px;border:0;background:var(--ink);color:#fff;font-weight:600">依頼する / Gửi</button>
+    </div>
   </div>
 </div>
 
@@ -235,6 +296,103 @@
     }, forced ? '1111' : '');
   }
   $('pinOpen').onclick = function () { showPinCard(false); };
+
+  // ---------- 月の記録・修正の依頼 ----------
+  var mv = { month: '', data: null, target: null };
+  function ym(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); }
+  function showMonth(on) {
+    $('monthView').style.display = on ? '' : 'none';
+    document.querySelector('.wrap').style.display = on ? 'none' : '';
+    window.scrollTo(0, 0);
+  }
+  $('monthOpen').onclick = function () { mv.month = mv.month || ym(new Date()); showMonth(true); loadMonth(); };
+  $('monthBack').onclick = function () { showMonth(false); load(); };
+  $('mPrev').onclick = function () { shiftM(-1); };
+  $('mNext').onclick = function () { shiftM(1); };
+  function shiftM(n) {
+    var p = mv.month.split('-'), d = new Date(Number(p[0]), Number(p[1]) - 1 + n, 1);
+    if (ym(d) > ym(new Date())) return;
+    mv.month = ym(d); loadMonth();
+  }
+  function loadMonth() {
+    var p = mv.month.split('-');
+    $('mLabel').innerHTML = Number(p[0]) + '年' + Number(p[1]) + '月<div class="lbl">( Tháng ' + Number(p[1]) + '/' + p[0] + ' )</div>';
+    $('mNext').style.visibility = mv.month >= ym(new Date()) ? 'hidden' : '';
+    $('mDays').innerHTML = '<tr><td class="muted">読み込み中… / Đang tải…</td></tr>';
+    APP.api({ action: 'myMonth', month: mv.month, token: token() }).then(function (r) {
+      if (!r.ok) { if (r.error === 'auth') { localStorage.removeItem(TOKEN); showMonth(false); showLogin(); return; } $('mDays').innerHTML = '<tr><td class="err">' + esc(APP.errText(r.error).join(' / ')) + '</td></tr>'; return; }
+      mv.data = r; renderMonth();
+    }).catch(function () { $('mDays').innerHTML = '<tr><td class="err">' + esc(APP.errText('network').join(' / ')) + '</td></tr>'; });
+  }
+  function hmOf(dt, date) {
+    if (!dt) return '--:--';
+    return dt.slice(0, 10) === date ? dt.slice(11) : '翌' + dt.slice(11);
+  }
+  function renderMonth() {
+    var t = mv.data.totals;
+    $('mTot').innerHTML =
+      '<div><b>' + t.days + '</b><span>出勤日数<br>Ngày làm</span></div>' +
+      '<div><b>' + APP.minToHm(t.work) + '</b><span>実働<br>Giờ làm</span></div>' +
+      '<div><b>' + APP.minToHm(t.ot) + '</b><span>残業<br>Tăng ca</span></div>' +
+      '<div><b' + (t.miss ? ' style="color:var(--alert)"' : '') + '>' + t.miss + '</b><span>打刻漏れ<br>Quên chấm</span></div>';
+    var p = mv.month.split('-'), y = Number(p[0]), m = Number(p[1]);
+    var last = new Date(y, m, 0).getDate();
+    var todayYmd = me ? me.today : '';
+    if (mv.month === ym(new Date())) last = Math.min(last, new Date().getDate());
+    var rows = [];
+    for (var d = last; d >= 1; d--) {
+      var ymd = mv.month + '-' + ('0' + d).slice(-2), wd = new Date(y, m - 1, d).getDay();
+      var recs = mv.data.records.filter(function (r) { return r.date === ymd; });
+      var reqs = mv.data.requests.filter(function (q) { return q.date === ymd; });
+      var dcls = wd === 0 ? 'd sun' : wd === 6 ? 'd sat' : 'd';
+      var reqHtml = reqs.map(function (q) {
+        var c = q.state === '未対応' ? 'wait' : q.state === '承認' ? 'ok' : 'ng';
+        var lb = q.state === '未対応' ? '依頼中 / Đang chờ' : q.state === '承認' ? '承認 / Đã duyệt' : '却下 / Từ chối';
+        return '<div><span class="rq ' + c + '">' + lb + '　' + esc(hmOf(q.in, ymd)) + '〜' + esc(hmOf(q.out, ymd)) + '</span>' +
+          (q.state === '却下' && q.note ? '<div class="muted">' + esc(q.note) + '</div>' : '') + '</div>';
+      }).join('');
+      var label = d + '日（' + WD[wd] + '）';
+      if (!recs.length) {
+        rows.push('<tr class="tap" data-date="' + ymd + '" data-rec=""><td class="' + dcls + '">' + label + '</td><td><span class="none">記録なし / Không có</span>' + reqHtml + '</td><td class="st"></td></tr>');
+      } else {
+        recs.forEach(function (r) {
+          var miss = r.state === '退勤漏れ' || r.state === '出勤漏れ';
+          rows.push('<tr class="tap" data-date="' + ymd + '" data-rec="' + esc(r.id) + '"><td class="' + dcls + '">' + label + '</td><td>' +
+            esc(hmOf(r.in, ymd)) + ' 〜 ' + esc(hmOf(r.out, ymd)) + (r.work !== null ? '<div class="muted">実働 ' + APP.minToHm(r.work) + '</div>' : '') + reqHtml +
+            '</td><td class="st' + (miss ? ' st-miss' : '') + '">' + esc(r.state === '完了' ? '' : r.state) + '</td></tr>');
+        });
+      }
+    }
+    $('mDays').innerHTML = rows.join('');
+    $('mDays').querySelectorAll('tr.tap').forEach(function (tr) {
+      tr.onclick = function () { openReq(tr.dataset.date, tr.dataset.rec); };
+    });
+  }
+  function openReq(date, recId) {
+    var r = recId ? mv.data.records.filter(function (x) { return x.id === recId; })[0] : null;
+    var p = date.split('-'), wd = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).getDay();
+    mv.target = { date: date, recId: recId || '' };
+    $('rqDate').textContent = Number(p[1]) + '月' + Number(p[2]) + '日（' + WD[wd] + '） / ' + Number(p[2]) + '/' + Number(p[1]);
+    $('rqNow').textContent = r ? '今の記録 / Hiện tại：' + hmOf(r.in, date) + ' 〜 ' + hmOf(r.out, date) : '記録なし / Không có dữ liệu';
+    $('rqIn').value = r && r.in ? r.in.slice(11) : '';
+    $('rqOut').value = r && r.out ? r.out.slice(11) : '';
+    $('rqReason').value = ''; $('rqErr').textContent = '';
+    $('reqSheet').style.display = 'flex';
+  }
+  $('rqNo').onclick = function () { $('reqSheet').style.display = 'none'; };
+  $('rqGo').onclick = function () {
+    var tin = $('rqIn').value, tout = $('rqOut').value, why = $('rqReason').value.trim();
+    function err(code) { var e = APP.errText(code); $('rqErr').innerHTML = esc(e[0]) + '<br>' + esc(e[1]); }
+    if (!tin || !tout) return err('time_format');
+    if (!why) return err('reason_required');
+    $('rqGo').disabled = true;
+    APP.api({ action: 'request', token: token(), date: mv.target.date, recordId: mv.target.recId, in: tin, out: tout, reason: why }).then(function (r) {
+      $('rqGo').disabled = false;
+      if (!r.ok) return err(r.error);
+      $('reqSheet').style.display = 'none';
+      loadMonth();
+    }).catch(function () { $('rqGo').disabled = false; err('network'); });
+  };
   $('pinCancel').onclick = function () { $('pinCard').style.display = 'none'; render(); };
 
   function render() {

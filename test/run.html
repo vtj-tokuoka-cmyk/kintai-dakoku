@@ -199,6 +199,37 @@ try {
   PINS.E03 = '1111'; t3 = login('E03').token;
   check('1111で入れて、変更を求められる', !!t3 && login('E03').mustChange === true);
 
+  // ---- 社員：月の記録・修正の依頼 ----
+  at('2026-12-23T10:00:00');
+  var mm = api({ action: 'myMonth', token: t1, month: '2026-12' });
+  check('社員が自分の月の記録を見られる（他人の記録は出ない）', mm.ok && mm.records.length > 0 && mm.records.every(function (r) { return r.empId === 'E01'; }) && mm.totals.days > 0, mm.totals);
+  var rec0 = mm.records[0];
+  check('理由なしの依頼は拒否', api({ action: 'request', token: t1, date: rec0.date, recordId: rec0.id, in: '09:00', out: '18:00', reason: '' }).error === 'reason_required');
+  check('これからの日付は拒否', api({ action: 'request', token: t1, date: '2026-12-30', in: '09:00', out: '18:00', reason: 'x' }).error === 'future_date');
+  var other = api({ action: 'myMonth', token: t3, month: '2026-12' }).records[0];
+  check('他人の記録は依頼できない', !other || api({ action: 'request', token: t1, date: other.date, recordId: other.id, in: '09:00', out: '18:00', reason: 'x' }).error === 'not_found');
+  var rq1 = api({ action: 'request', token: t1, date: rec0.date, recordId: rec0.id, in: '08:30', out: '18:30', reason: '打刻を忘れた' });
+  check('修正を依頼できる', rq1.ok, rq1);
+  check('同じ記録の二重依頼は拒否', api({ action: 'request', token: t1, date: rec0.date, recordId: rec0.id, in: '08:30', out: '18:30', reason: 'x' }).error === 'already_requested');
+  var rq2 = api({ action: 'request', token: t1, date: '2026-12-20', in: '22:00', out: '06:00', reason: '記録がない' });
+  check('記録のない日も依頼できる', rq2.ok, rq2);
+  mm = api({ action: 'myMonth', token: t1, month: '2026-12' });
+  check('依頼が本人の月の画面に出る（夜勤は翌日の退勤）', mm.requests.length === 2 && mm.requests.every(function (q) { return q.state === '未対応'; }) &&
+    mm.requests.filter(function (q) { return q.id === rq2.id; })[0].out === '2026-12-21 06:00', mm.requests);
+  T = login('K01', 'admin').token;
+  check('管理画面に未対応の依頼が出る', api({ action: 'month', token: T, month: '2026-12' }).pendingRequests.length === 2);
+  check('社員は依頼を承認できない', api({ action: 'resolveRequest', token: t1, id: rq1.id, approve: true }).error === 'forbidden');
+  check('却下は理由が必要', api({ action: 'resolveRequest', token: T, id: rq2.id, approve: false }).error === 'reason_required');
+  var ap = api({ action: 'resolveRequest', token: T, id: rq1.id, approve: true });
+  var fixed = api({ action: 'myMonth', token: t1, month: '2026-12' }).records.filter(function (x) { return x.id === rec0.id; })[0];
+  check('承認すると記録が依頼どおりに直る（元の時刻と理由が残る）', ap.ok && fixed.in.slice(11) === '08:30' && fixed.out.slice(11) === '18:30' && /本人依頼/.test(fixed.note) && !!fixed.origIn, fixed);
+  check('同じ依頼は二度承認できない', api({ action: 'resolveRequest', token: T, id: rq1.id, approve: true }).error === 'already_done');
+  check('却下できる', api({ action: 'resolveRequest', token: T, id: rq2.id, approve: false, note: 'その日は休み' }).ok);
+  mm = api({ action: 'myMonth', token: t1, month: '2026-12' });
+  check('本人に結果と却下の理由が見える', mm.requests.filter(function (q) { return q.id === rq1.id; })[0].state === '承認' &&
+    (function (q) { return q.state === '却下' && q.note === 'その日は休み'; })(mm.requests.filter(function (q) { return q.id === rq2.id; })[0]));
+  check('管理画面の未対応は0件に', api({ action: 'month', token: T, month: '2026-12' }).pendingRequests.length === 0);
+
   // ---- 退職・期限 ----
   T = login('K01', 'admin').token;
   api({ action: 'saveEmployee', token: T, employee: { id: 'E01', name: 'NGUYEN VAN AN', state: '退職' } });

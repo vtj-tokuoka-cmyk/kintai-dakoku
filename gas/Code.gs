@@ -16,7 +16,11 @@
  */
 
 var TZ = 'Asia/Tokyo';
-var SH = { EMP: '社員', REC: '打刻記録', SET: '設定', LOG: '操作ログ' };
+var SH = { EMP: '社員', REC: '打刻記録', SET: '設定', LOG: '操作ログ', REQ: '修正依頼' };
+
+// 社員からの打刻修正の依頼
+var REQ_H = ['依頼ID', '依頼日時', '社員ID', '氏名', '対象日', '記録ID', '希望の出勤', '希望の退勤', '理由', '状態', '対応者', '対応日時', '対応メモ'];
+var Q = { ID: 0, AT: 1, EMP: 2, NAME: 3, DATE: 4, REC: 5, IN: 6, OUT: 7, REASON: 8, STATE: 9, BY: 10, DONE: 11, NOTE: 12 };
 
 var EMP_H = ['社員ID', '氏名', 'ローマ字', '所属', '状態', 'メール', '登録日', 'メモ',
   '暗証番号(暗号化)', '失敗回数', 'ロック解除'];
@@ -75,6 +79,8 @@ function route_(req) {
 
   if (a === 'me') return me_(ses);
   if (a === 'changePin') return changePin_(req, ses);
+  if (a === 'myMonth') return myMonth_(req, ses);
+  if (a === 'request') return request_(req, ses);
   if (a === 'punch') {
     if (isInitialPin_(ses.emp)) return { ok: false, error: 'pin_change' };   // 初期の 1111 のままでは打刻させない
     return punch_(req, ses);
@@ -89,6 +95,8 @@ function route_(req) {
     case 'employees': return { ok: true, employees: readEmployees_() };
     case 'saveEmployee': return adminSaveEmployee_(req, ses);
     case 'issuePin': return adminIssuePin_(req, ses);
+    case 'requests': return { ok: true, requests: readRequests_(null, 200) };
+    case 'resolveRequest': return adminResolve_(req, ses);
     case 'getSettings': return { ok: true, settings: readSettingsRaw_(), links: links_() };
     case 'saveSettings': return adminSaveSettings_(req, ses);
   }
@@ -117,6 +125,7 @@ function setup() {
     set.getRange(2, 1, SETTINGS_DEFAULT.length, 3).setNumberFormat('@').setValues(SETTINGS_DEFAULT);
   }
   ensureSheet_(ss, SH.LOG, LOG_H);
+  ensureSheet_(ss, SH.REQ, REQ_H);
   var first = ss.getSheetByName('シート1') || ss.getSheetByName('Sheet1');
   if (first && ss.getSheets().length > 1 && first.getLastRow() === 0) ss.deleteSheet(first);
 
@@ -440,7 +449,8 @@ function adminMonth_(req) {
       else if (r[R.STATE] === '退勤漏れ' || r[R.STATE] === '出勤漏れ' || r[R.STATE] === '勤務中') other.push(recToObj_(r, i + 2));
     });
   }
-  return { ok: true, month: month, records: recs, otherTodo: other, employees: readEmployees_() };
+  return { ok: true, month: month, records: recs, otherTodo: other, employees: readEmployees_(),
+    pendingRequests: readRequests_(null, 500).filter(function (q) { return q.state === '未対応'; }) };
 }
 
 function findRecordRow_(sh, id) {
@@ -526,6 +536,112 @@ function adminCancel_(req, ses) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/* ============================== 社員：月の記録・修正の依頼 ============================== */
+
+function reqSheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  return ss.getSheetByName(SH.REQ) || ensureSheet_(ss, SH.REQ, REQ_H);
+}
+
+function cellStr_(v, f) { return v instanceof Date ? fmt_(v, f) : String(v === null || v === undefined ? '' : v); }
+
+function reqToObj_(r, rowNo) {
+  return { id: String(r[Q.ID]), at: cellStr_(r[Q.AT], 'yyyy-MM-dd HH:mm'), empId: String(r[Q.EMP]), name: r[Q.NAME],
+    date: cellStr_(r[Q.DATE], 'yyyy-MM-dd'), recordId: String(r[Q.REC] || ''),
+    in: cellStr_(r[Q.IN], 'yyyy-MM-dd HH:mm'), out: cellStr_(r[Q.OUT], 'yyyy-MM-dd HH:mm'),
+    reason: r[Q.REASON], state: r[Q.STATE], by: r[Q.BY], done: cellStr_(r[Q.DONE], 'yyyy-MM-dd HH:mm'), note: r[Q.NOTE], row: rowNo };
+}
+
+/** 依頼の一覧（新しい順）。empId を渡すとその人の分だけ */
+function readRequests_(empId, n) {
+  var sh = reqSheet_(), last = sh.getLastRow();
+  if (last < 2) return [];
+  var vals = sh.getRange(2, 1, last - 1, REQ_H.length).getValues(), out = [];
+  for (var i = vals.length - 1; i >= 0 && out.length < n; i--) {
+    if (!vals[i][Q.ID]) continue;
+    if (empId && String(vals[i][Q.EMP]) !== empId) continue;
+    out.push(reqToObj_(vals[i], i + 2));
+  }
+  return out;
+}
+
+/** 社員：自分の1か月分の記録・合計・依頼 */
+function myMonth_(req, ses) {
+  var month = String(req.month || '');
+  if (!/^\d{4}-\d{2}$/.test(month)) return { ok: false, error: 'month' };
+  var sh = sheet_(SH.REC), last = sh.getLastRow(), recs = [];
+  if (last >= 2) {
+    sh.getRange(2, 1, last - 1, REC_H.length).getValues().forEach(function (r, i) {
+      if (String(r[R.EMP]) === ses.id && String(r[R.DATE]).indexOf(month) === 0 && r[R.STATE] !== '取消') recs.push(recToObj_(r, i + 2));
+    });
+  }
+  var days = {}, work = 0, ot = 0, miss = 0;
+  recs.forEach(function (r) {
+    days[r.date] = 1;
+    if (r.work !== null) work += r.work;
+    if (r.ot !== null) ot += r.ot;
+    if (r.state === '退勤漏れ' || r.state === '出勤漏れ') miss++;
+  });
+  var reqs = readRequests_(ses.id, 300).filter(function (q) { return q.date.indexOf(month) === 0; });
+  return { ok: true, month: month, records: recs, requests: reqs,
+    totals: { days: Object.keys(days).length, work: work, ot: ot, miss: miss } };
+}
+
+/** 社員：打刻の修正を依頼する。in/out は 'HH:mm'。退勤が出勤より前なら翌日扱い */
+function request_(req, ses) {
+  var date = String(req.date || ''), reason = String(req.reason || '').trim();
+  var tin = String(req.in || '').trim(), tout = String(req.out || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, error: 'bad_request' };
+  if (!reason) return { ok: false, error: 'reason_required' };
+  if (!/^\d{1,2}:\d{2}$/.test(tin) || !/^\d{1,2}:\d{2}$/.test(tout)) return { ok: false, error: 'time_format' };
+  var s = readSettings_(), today = bizDate_(new Date(), s);
+  if (date > today) return { ok: false, error: 'future_date' };
+  if (date < fmt_(new Date(Date.now() - 62 * 86400000), 'yyyy-MM-dd')) return { ok: false, error: 'too_old' };
+  var inT = parseDt_(date + ' ' + tin), outT = parseDt_(date + ' ' + tout);
+  if (!inT || !outT) return { ok: false, error: 'time_format' };
+  if (outT <= inT) outT = new Date(outT.getTime() + 86400000);   // 夜勤：翌日の退勤
+  var recId = String(req.recordId || '');
+  if (recId) {
+    var rs = sheet_(SH.REC), row = findRecordRow_(rs, recId);
+    if (!row || String(rs.getRange(row, R.EMP + 1).getValue()) !== ses.id) return { ok: false, error: 'not_found' };
+  }
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    var dup = readRequests_(ses.id, 300).some(function (q) { return q.state === '未対応' && q.date === date && q.recordId === recId; });
+    if (dup) return { ok: false, error: 'already_requested' };
+    var sh = reqSheet_(), id = 'Q' + Date.now().toString(36).toUpperCase() + rand_(3).toUpperCase();
+    sh.appendRow([id, fmt_(new Date(), 'yyyy-MM-dd HH:mm'), ses.id, ses.name, date, recId, dt_(inT), dt_(outT), reason, '未対応', '', '', '']);
+    sh.getRange(sh.getLastRow(), 1, 1, REQ_H.length).setNumberFormat('@');
+    sh.getRange(sh.getLastRow(), 1, 1, REQ_H.length).setValues([[id, fmt_(new Date(), 'yyyy-MM-dd HH:mm'), ses.id, ses.name, date, recId, dt_(inT), dt_(outT), reason, '未対応', '', '', '']]);
+    log_('修正依頼', ses.id, 'OK', date + ' ' + dt_(inT) + '〜' + dt_(outT) + ' 理由:' + reason);
+    return { ok: true, id: id };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** 管理：依頼を承認（記録に反映）または却下 */
+function adminResolve_(req, ses) {
+  var sh = reqSheet_(), row = findRecordRow_(sh, req.id);
+  if (!row) return { ok: false, error: 'not_found' };
+  var q = reqToObj_(sh.getRange(row, 1, 1, REQ_H.length).getValues()[0], row);
+  if (q.state !== '未対応') return { ok: false, error: 'already_done' };
+  var note = String(req.note || '').trim();
+  if (req.approve) {
+    var why = '本人依頼：' + q.reason;
+    var r = q.recordId ? adminFix_({ id: q.recordId, in: q.in, out: q.out, reason: why }, ses)
+      : adminAddRecord_({ empId: q.empId, in: q.in, out: q.out, reason: why }, ses);
+    if (!r.ok) return r;
+  } else if (!note) {
+    return { ok: false, error: 'reason_required' };   // 却下は理由を本人に返す
+  }
+  sh.getRange(row, Q.STATE + 1, 1, 4).setNumberFormat('@')
+    .setValues([[req.approve ? '承認' : '却下', ses.name, fmt_(new Date(), 'yyyy-MM-dd HH:mm'), note]]);
+  log_(req.approve ? '依頼承認' : '依頼却下', q.empId, 'OK', q.id + ' ' + q.date + ' ' + note + ' by ' + ses.id);
+  return { ok: true };
 }
 
 function appendNote_(old, add) {
