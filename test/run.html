@@ -27,8 +27,8 @@ try {
   var msg = setup();
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   check('setup で4シート作成', ['社員', '打刻記録', '設定', '操作ログ'].every(function (n) { return ss.getSheetByName(n); }));
-  var m0 = msg.match(/暗証番号「(\d{6})」/);
-  check('setup で管理者 K01 と6桁の暗証番号ができる', !!m0, msg);
+  var m0 = msg.match(/暗証番号「(\d{4})」/);
+  check('setup で管理者 K01・暗証番号は初期の 1111', !!m0 && m0[1] === '1111', msg);
   PINS.K01 = m0 && m0[1];
   var empSh = ss.getSheetByName('社員');
   check('シートに暗証番号そのものは残らない', String(empSh.getRange(2, 9).getValue()).indexOf(PINS.K01) < 0 && /^h1:/.test(empSh.getRange(2, 9).getValue()));
@@ -47,14 +47,42 @@ try {
   check('氏名なしの社員登録は拒否', api({ action: 'saveEmployee', token: T, employee: { name: '' } }).error === 'name_required');
   var e1 = api({ action: 'saveEmployee', token: T, employee: { name: 'NGUYEN VAN AN', dept: '本社' } });
   var e2 = api({ action: 'saveEmployee', token: T, employee: { name: '山田 太郎' } });
-  check('社員ID 採番 E01/E02・暗証番号を1回だけ返す', e1.id === 'E01' && e2.id === 'E02' && /^\d{6}$/.test(e1.pin), [e1, e2]);
+  check('社員ID 採番 E01/E02・暗証番号を1回だけ返す', e1.id === 'E01' && e2.id === 'E02' && e1.pin === '1111', [e1, e2]);
   PINS.E01 = e1.pin; PINS.E02 = e2.pin;
-  check('社員一覧に暗証番号は出ない', JSON.stringify(api({ action: 'employees', token: T })).indexOf(e1.pin) < 0);
+  check('社員一覧に暗証番号は出ない・初期1111は分かる', (function (l) { return l.every(function (x) { return !('pin' in x); }) && l[1].pinInitial === true; })(api({ action: 'employees', token: T }).employees));
   api({ action: 'saveEmployee', token: T, employee: { id: 'E02', name: '山田 太郎', state: '退職' } });
   var e3 = api({ action: 'saveEmployee', token: T, employee: { name: '佐藤 花子' } });
   PINS.E03 = e3.pin;
   check('番号を使い回さない（退職者がいても次は E03）', e3.id === 'E03', e3.id);
   check('自分を退職にはできない', api({ action: 'saveEmployee', token: T, employee: { id: 'K01', name: '管理者', state: '退職' } }).error === 'self_admin');
+
+  // ---- 初期 1111 → 本人が4桁に変える ----
+  var f1 = login('E01');
+  check('初期1111でログインすると変更を求められる', f1.ok && f1.mustChange === true, f1);
+  check('初期のままでは打刻できない', api({ action: 'punch', token: f1.token, type: '出勤' }).error === 'pin_change');
+  check('4桁以外は拒否', api({ action: 'changePin', token: f1.token, current: '1111', pin: '12345' }).error === 'pin_format');
+  check('1111のままは拒否', api({ action: 'changePin', token: f1.token, current: '1111', pin: '1111' }).error === 'pin_same_init');
+  check('今の番号違いは拒否', api({ action: 'changePin', token: f1.token, current: '0000', pin: '4821' }).error === 'pin_current');
+  var cp = api({ action: 'changePin', token: f1.token, current: '1111', pin: '4821' });
+  check('本人が4桁に変更・新しいトークン', cp.ok && !!cp.token, cp);
+  check('変更前のトークンは使えない', api({ action: 'me', token: f1.token }).error === 'auth');
+  check('新しいトークンで使える・変更済み', (function (m) { return m.ok && m.mustChange === false; })(api({ action: 'me', token: cp.token })));
+  check('1111ではもう入れない', login('E01', '', '1111').error === 'login_failed');
+  PINS.E01 = '4821';
+  PINS.E03 = '7305'; api({ action: 'changePin', token: login('E03', '', '1111').token, current: '1111', pin: '7305' });
+  var ka = login('K01', 'admin');
+  check('管理者も初期1111なら変更を求められる', ka.mustChange === true);
+  var kc = api({ action: 'changePin', token: ka.token, current: '1111', pin: '2003' });
+  PINS.K01 = '2003'; T = kc.token;
+  check('管理者が変更した後も管理者のまま', api({ action: 'employees', token: T }).ok && login('K01', 'admin').mustChange === false);
+
+  // ---- 社員の編集で管理者にする／外す ----
+  check('社員編集で管理者にできる', api({ action: 'saveEmployee', token: T, employee: { id: 'E03', name: '佐藤 花子', admin: true } }).ok &&
+    api({ action: 'employees', token: T }).employees.filter(function (x) { return x.id === 'E03'; })[0].admin === true);
+  api({ action: 'saveEmployee', token: T, employee: { id: 'E03', name: '佐藤 花子', admin: false } });
+  check('管理者を外せる', !api({ action: 'employees', token: T }).employees.filter(function (x) { return x.id === 'E03'; })[0].admin);
+  check('自分の管理者は外せない', api({ action: 'saveEmployee', token: T, employee: { id: 'K01', name: '管理者', admin: false } }).error === 'self_admin');
+  check('設定にリンクが返る', (function (g) { return g.links && /spreadsheets/.test(g.links.sheet) && /script\.google\.com/.test(g.links.script); })(api({ action: 'getSettings', token: T })));
 
   // ---- 社員ログイン ----
   check('退職者はログイン不可', login('E02').error === 'retired');
@@ -165,11 +193,11 @@ try {
   // ---- 暗証番号の再発行 ----
   var old4 = PINS.E03, oldTok = login('E03').token;
   var re = api({ action: 'issuePin', token: T, id: 'E03' });
-  check('再発行で新しい6桁', re.ok && /^\d{6}$/.test(re.pin) && re.pin !== old4, re);
+  check('再発行で1111に戻る', re.ok && re.pin === '1111', re);
   check('古い暗証番号は使えない', login('E03', '', old4).error === 'login_failed');
   check('ログイン中だったスマホも出し直し', api({ action: 'me', token: oldTok }).error === 'auth');
-  PINS.E03 = re.pin; t3 = login('E03').token;
-  check('新しい暗証番号で入れる', !!t3);
+  PINS.E03 = '1111'; t3 = login('E03').token;
+  check('1111で入れて、変更を求められる', !!t3 && login('E03').mustChange === true);
 
   // ---- 退職・期限 ----
   T = login('K01', 'admin').token;

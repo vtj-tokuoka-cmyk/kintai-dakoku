@@ -111,6 +111,15 @@
     <p class="muted">暗証番号を忘れたら管理者に聞いてください。<br>Nếu quên mã PIN, hãy hỏi quản lý.</p>
   </div>
 
+  <!-- 暗証番号の変更 -->
+  <div id="pinCard" class="card" style="display:none;text-align:center">
+    <div style="font-size:18px;font-weight:600;letter-spacing:.16em">暗証番号の変更</div>
+    <div class="lbl" style="margin-top:2px">( Đổi mã PIN )</div>
+    <p class="muted" id="pinLead"></p>
+    <div id="pinBox"></div>
+    <button id="pinCancel" style="display:none;margin-top:6px;background:none;border:0;color:var(--ink2);font-family:inherit;text-decoration:underline">やめる / Hủy</button>
+  </div>
+
   <!-- 打刻 -->
   <div id="main" style="display:none">
     <div class="card">
@@ -134,6 +143,7 @@
       <table id="hist"></table>
       <div class="muted" style="margin-top:8px">間違いや押し忘れは管理者に伝えてください。<br>Nếu chấm sai hoặc quên chấm, hãy báo cho quản lý.</div>
     </div>
+    <div style="text-align:center"><button id="pinOpen" style="background:none;border:0;color:var(--mist);font-family:inherit;font-size:12px;text-decoration:underline;letter-spacing:.06em">暗証番号を変える / Đổi mã PIN</button></div>
   </div>
 </div>
 
@@ -165,7 +175,7 @@
   function token() { return localStorage.getItem(TOKEN) || ''; }
 
   function showLogin(errCode) {
-    $('main').style.display = 'none'; $('logout').style.display = 'none'; $('login').style.display = '';
+    $('main').style.display = 'none'; $('logout').style.display = 'none'; $('pinCard').style.display = 'none'; $('login').style.display = '';
     if (errCode) { var e = APP.errText(errCode); $('loginErr').innerHTML = esc(e[0]) + '<br>' + esc(e[1]); }
     APP.loginForm($('gbtn'), function (id, pin, done) {
       $('loginErr').textContent = '確認中… / Đang xác minh…';
@@ -174,7 +184,7 @@
         if (!r.ok) { var e = APP.errOf(r); $('loginErr').innerHTML = esc(e[0]) + '<br>' + esc(e[1]); return; }
         if (r.admin) {
           // 管理者IDなら管理画面へ
-          sessionStorage.setItem('dk_admin_token', r.token); sessionStorage.setItem('dk_admin_name', r.name);
+          sessionStorage.setItem('dk_admin_token', r.token); sessionStorage.setItem('dk_admin_name', r.name); sessionStorage.setItem('dk_admin_must', r.mustChange ? '1' : '');
           location.href = 'admin.html'; return;
         }
         localStorage.setItem(TOKEN, r.token);
@@ -196,15 +206,39 @@
         if (r.error === 'auth' || r.error === 'retired') { localStorage.removeItem(TOKEN); showLogin(r.error === 'auth' ? '' : r.error); return; }
         showMsg('err', APP.errText(r.error)); return;
       }
-      me = r; render();
+      me = r;
+      if (r.mustChange) { showPinCard(true); return; }   // 初期の 1111 のままなら先に変えてもらう
+      render();
     }).catch(function () {
       $('login').style.display = 'none'; $('main').style.display = '';
       showMsg('err', APP.errText('network'));
     });
   }
 
+  // 暗証番号の変更。forced＝初期の 1111 から変える（今の番号は聞かない）
+  function showPinCard(forced) {
+    $('login').style.display = 'none'; $('main').style.display = 'none'; $('pinCard').style.display = '';
+    $('logout').style.display = '';
+    $('pinLead').innerHTML = forced
+      ? '初めてのログインです。自分だけの数字4桁に変えてください。<br>Lần đầu đăng nhập. Hãy đổi sang mã PIN 4 số của riêng bạn.'
+      : '新しい数字4桁を決めてください。<br>Hãy chọn mã PIN 4 số mới.';
+    $('pinCancel').style.display = forced ? 'none' : '';
+    APP.pinForm($('pinBox'), function (cur, pin, done) {
+      APP.api({ action: 'changePin', current: cur, pin: pin, token: token() }).then(function (r) {
+        if (!r.ok) { if (r.error === 'auth') { localStorage.removeItem(TOKEN); showLogin(); return; } done(false, r.error); return; }
+        done(true);
+        localStorage.setItem(TOKEN, r.token);
+        $('pinCard').style.display = 'none';
+        showMsg('in', ['暗証番号を変えました', 'Đã đổi mã PIN']);
+        load();
+      }).catch(function () { done(false, 'network'); });
+    }, forced ? '1111' : '');
+  }
+  $('pinOpen').onclick = function () { showPinCard(false); };
+  $('pinCancel').onclick = function () { $('pinCard').style.display = 'none'; render(); };
+
   function render() {
-    $('login').style.display = 'none'; $('main').style.display = ''; $('logout').style.display = '';
+    $('login').style.display = 'none'; $('pinCard').style.display = 'none'; $('main').style.display = ''; $('logout').style.display = '';
     $('nm').textContent = me.name; $('eid').textContent = me.id;
     var st = $('state');
     if (me.working) { st.className = 'work'; st.textContent = '勤務中（' + me.openIn + '〜） / Đang làm việc'; }
@@ -240,6 +274,7 @@
     APP.api({ action: 'punch', type: type, token: token() }).then(function (r) {
       if (!r.ok) {
         if (r.error === 'auth') { localStorage.removeItem(TOKEN); showLogin(); return; }
+        if (r.error === 'pin_change') { showPinCard(true); return; }
         showMsg('err', APP.errText(r.error)); return;
       }
       if (navigator.vibrate) navigator.vibrate(type === '出勤' ? 60 : [60, 60, 60]);

@@ -2,7 +2,7 @@
  * 勤怠打刻システム ― バックエンド（Apps Script＋スプレッドシート）
  *
  * 画面は GitHub Pages（docs/）。ここは JSON を返す API だけ。
- * 本人確認は「社員ID＋暗証番号（6桁）」。暗証番号は管理者が管理画面で発行する。
+ * 本人確認は「社員ID＋暗証番号（4桁）」。新しい社員の暗証番号は初期値 1111 で、最初のログインで本人が自分の番号に変える。
  * 新しいスプレッドシートに「拡張機能 → Apps Script」で貼り、setup() を1回実行する。
  *
  * 旧QR打刻からの主な改善
@@ -43,6 +43,7 @@ var SESSION_DAYS_STAFF = 30;
 var SESSION_HOURS_ADMIN = 8;
 var MAX_FAIL = 5;          // この回数間違えたら
 var LOCK_MIN = 15;         // この分数ロック
+var PIN_INIT = '1111';     // 新規登録・初期化したときの暗証番号（最初のログインで本人が変える）
 
 /* ============================== 入口 ============================== */
 
@@ -73,7 +74,11 @@ function route_(req) {
   if (!ses) return { ok: false, error: 'auth' };
 
   if (a === 'me') return me_(ses);
-  if (a === 'punch') return punch_(req, ses);
+  if (a === 'changePin') return changePin_(req, ses);
+  if (a === 'punch') {
+    if (isInitialPin_(ses.emp)) return { ok: false, error: 'pin_change' };   // 初期の 1111 のままでは打刻させない
+    return punch_(req, ses);
+  }
 
   if (!ses.admin || !isAdmin_(ses.id)) return { ok: false, error: 'forbidden' };
   switch (a) {
@@ -84,7 +89,7 @@ function route_(req) {
     case 'employees': return { ok: true, employees: readEmployees_() };
     case 'saveEmployee': return adminSaveEmployee_(req, ses);
     case 'issuePin': return adminIssuePin_(req, ses);
-    case 'getSettings': return { ok: true, settings: readSettingsRaw_() };
+    case 'getSettings': return { ok: true, settings: readSettingsRaw_(), links: links_() };
     case 'saveSettings': return adminSaveSettings_(req, ses);
   }
   return { ok: false, error: 'unknown_action' };
@@ -120,11 +125,11 @@ function setup() {
 
   var msg;
   if (emp.getLastRow() < 2) {
-    var pin = newPin_();
+    var pin = PIN_INIT;
     emp.appendRow(['K01', '管理者', '', '', '在籍', '', fmt_(new Date(), 'yyyy-MM-dd'), '最初の管理者（氏名は管理画面で直す）',
       pinHash_('K01', pin), 0, '']);
     msg = '準備できました。管理画面に 社員ID「K01」 暗証番号「' + pin + '」 で入れます。' +
-      'この番号はここにしか表示されないので控えてください。';
+      '最初のログインで自分の4桁の番号に変えてください。';
   } else {
     msg = 'シートは準備済みです（社員がいるので管理者は作りませんでした）。';
   }
@@ -183,7 +188,7 @@ function login_(req) {
     if (wantAdmin && !isAdmin_(id)) { log_('管理ログイン', id, 'NG', '管理者でない'); return { ok: false, error: 'forbidden' }; }
     log_(wantAdmin ? '管理ログイン' : 'ログイン', id, 'OK', '');
     var ttl = wantAdmin ? SESSION_HOURS_ADMIN * 3600000 : SESSION_DAYS_STAFF * 86400000;
-    return { ok: true, token: issue_(emp, wantAdmin, ttl), id: id, name: emp.name, admin: wantAdmin };
+    return { ok: true, token: issue_(emp, wantAdmin, ttl), id: id, name: emp.name, admin: wantAdmin, mustChange: isInitialPin_(emp) };
   } finally {
     lock.releaseLock();
   }
@@ -194,15 +199,35 @@ function pinHash_(id, pin) {
   return 'h1:' + sign_('pin\t' + id + '\t' + pin);
 }
 
-/** 6桁の暗証番号。同じ数字だけ・連番は避ける */
-function newPin_() {
-  for (;;) {
-    var hex = Utilities.getUuid().replace(/-/g, '');
-    var n = parseInt(hex.slice(0, 12), 16) % 1000000;
-    var pin = ('00000' + n).slice(-6);
-    if (/^(\d)\1+$/.test(pin) || '0123456789'.indexOf(pin) >= 0 || '9876543210'.indexOf(pin) >= 0) continue;
-    return pin;
+function isInitialPin_(emp) {
+  return !!emp.pin && emp.pin === pinHash_(emp.id, PIN_INIT);
+}
+
+/** 本人が暗証番号を変える（4桁・1111 以外）。変えたら新しいトークンを返す（古いスマホのログインは切れる） */
+function changePin_(req, ses) {
+  var cur = String(req.current || '').trim(), pin = String(req.pin || '').trim();
+  if (!/^\d{4}$/.test(pin)) return { ok: false, error: 'pin_format' };
+  if (pin === PIN_INIT) return { ok: false, error: 'pin_same_init' };
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    var emp = findEmployeeById_(ses.id);
+    if (!emp || emp.pin !== pinHash_(emp.id, cur)) return { ok: false, error: 'pin_current' };
+    var h = pinHash_(emp.id, pin);
+    sheet_(SH.EMP).getRange(emp.row, E.PIN + 1, 1, 3).setValues([[h, 0, '']]);
+    emp.pin = h;
+    log_('暗証番号変更', emp.id, 'OK', '本人');
+    var ttl = ses.admin ? SESSION_HOURS_ADMIN * 3600000 : SESSION_DAYS_STAFF * 86400000;
+    return { ok: true, token: issue_(emp, ses.admin, ttl) };
+  } finally {
+    lock.releaseLock();
   }
+}
+
+/** 設定画面に出すリンク（シートと Apps Script の場所はここで分かる） */
+function links_() {
+  return { sheet: SpreadsheetApp.getActiveSpreadsheet().getUrl(),
+    script: 'https://script.google.com/home/projects/' + ScriptApp.getScriptId() + '/edit' };
 }
 
 /** トークン：社員ID・氏名・種別・期限・暗証番号の指紋。暗証番号を再発行すると古いトークンは無効になる */
@@ -241,7 +266,7 @@ function me_(ses) {
   var today = bizDate_(new Date(), s);
   var recent = recentRecordsOf_(sheet_(SH.REC), emp.id, 10);
   var open = recent.filter(function (r) { return r.state === '勤務中' && r.date === today; })[0] || null;
-  return { ok: true, id: emp.id, name: emp.name, today: today, working: !!open,
+  return { ok: true, id: emp.id, name: emp.name, mustChange: isInitialPin_(emp), today: today, working: !!open,
     openIn: open ? open.in.slice(11) : '', recent: recent };
 }
 
@@ -520,6 +545,7 @@ function readEmployees_() {
   return empRows_().filter(function (r) { return r[E.ID]; }).map(function (r) {
     return { id: String(r[E.ID]), name: r[E.NAME], roma: r[E.ROMA], dept: r[E.DEPT],
       state: r[E.STATE], email: r[E.MAIL], memo: r[E.MEMO], hasPin: !!r[E.PIN],
+      pinInitial: !!r[E.PIN] && String(r[E.PIN]) === pinHash_(String(r[E.ID]), PIN_INIT), admin: isAdmin_(r[E.ID]),
       locked: r[E.LOCK] instanceof Date && r[E.LOCK].getTime() > Date.now() };
   });
 }
@@ -552,6 +578,10 @@ function adminSaveEmployee_(req, ses) {
       if (emp.id === ses.id && state !== '在籍') return { ok: false, error: 'self_admin' };
       sh.getRange(emp.row, E.NAME + 1, 1, 5).setValues([[name, e.roma || '', e.dept || '', state, mail]]);
       sh.getRange(emp.row, E.MEMO + 1).setValue(e.memo || '');
+      if (typeof e.admin === 'boolean' && e.admin !== isAdmin_(emp.id)) {
+        if (emp.id === ses.id && !e.admin) return { ok: false, error: 'self_admin' };
+        setAdmin_(emp.id, e.admin);
+      }
       log_('社員更新', emp.id, 'OK', name + ' ' + state + ' by ' + ses.id);
       return { ok: true, id: emp.id };
     }
@@ -562,24 +592,36 @@ function adminSaveEmployee_(req, ses) {
       if (m) max = Math.max(max, Number(m[1]));
     });
     var id = 'E' + String(max + 1).padStart(2, '0');   // 社員は E01, E02 …（管理者は K01）
-    var pin = newPin_();
+    var pin = PIN_INIT;
     sh.appendRow([id, name, e.roma || '', e.dept || '', '在籍', mail, fmt_(new Date(), 'yyyy-MM-dd'), e.memo || '',
       pinHash_(id, pin), 0, '']);
     log_('社員追加', id, 'OK', name + ' by ' + ses.id);
-    return { ok: true, id: id, pin: pin };   // 暗証番号はこの応答でだけ返す
+    if (e.admin === true) setAdmin_(id, true);
+    return { ok: true, id: id, pin: pin };
   } finally {
     lock.releaseLock();
   }
 }
 
-/** 暗証番号の再発行（忘れた・ロック解除）。古い番号とログイン中のスマホは無効になる */
+/** 管理者の一覧（設定シート）に足す／外す */
+function setAdmin_(id, on) {
+  var list = String(readSettingsRaw_()['管理者の社員ID'] || '').toUpperCase().split(/[,、\s]+/).filter(String);
+  id = String(id).toUpperCase();
+  list = list.filter(function (x) { return x !== id; });
+  if (on) list.push(id);
+  var sh = sheet_(SH.SET), v = sh.getDataRange().getValues();
+  for (var i = 1; i < v.length; i++) if (v[i][0] === '管理者の社員ID') { sh.getRange(i + 1, 2).setNumberFormat('@').setValue(list.join(',')); return; }
+  sh.appendRow(['管理者の社員ID', list.join(','), '']);
+}
+
+/** 暗証番号を初期の 1111 に戻す（忘れた・ロック解除）。古い番号とログイン中のスマホは無効になる */
 function adminIssuePin_(req, ses) {
   var lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
     var emp = findEmployeeById_(String(req.id || ''));
     if (!emp) return { ok: false, error: 'not_found' };
-    var pin = newPin_();
+    var pin = PIN_INIT;
     sheet_(SH.EMP).getRange(emp.row, E.PIN + 1, 1, 3).setValues([[pinHash_(emp.id, pin), 0, '']]);
     log_('暗証番号発行', emp.id, 'OK', 'by ' + ses.id);
     return { ok: true, id: emp.id, name: emp.name, pin: pin };

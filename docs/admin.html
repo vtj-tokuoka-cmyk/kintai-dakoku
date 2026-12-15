@@ -124,7 +124,7 @@
         <label><input type="checkbox" id="empShowRetired"> 退職者も表示</label>
       </div>
       <div class="scroll"><table id="empTbl"></table></div>
-      <div class="muted" style="margin-top:8px">社員を追加すると6桁の暗証番号が1回だけ表示されます。本人に渡してください。忘れた・ロックされたときは「編集」→「暗証番号を再発行」（古い番号とログイン中のスマホは使えなくなります）。社員IDは使い回しません。「退職」にするとログインできなくなります（記録は残ります）。</div>
+      <div class="muted" style="margin-top:8px">行をクリックすると編集できます。新しい社員の暗証番号は <b>1111</b> で、本人が最初のログインで自分の4桁に変えます。忘れた・ロックされたときは「編集」→「暗証番号を1111に戻す」。社員IDは使い回しません。「退職」にするとログインできなくなります（記録は残ります）。</div>
     </div>
   </section>
 
@@ -139,7 +139,12 @@
     <div class="panel">
       <h3 style="margin-top:0;font-size:15px">ログインと管理者</h3>
       <div class="grid2" id="setForm2"></div>
-      <div style="margin-top:12px"><button class="primary" id="setSave2">保存</button></div>
+      <div style="margin-top:12px"><button class="primary" id="setSave2">保存</button>
+        <button id="myPinOpen">自分の暗証番号を変える</button></div>
+    </div>
+    <div class="panel">
+      <h3 style="margin-top:0;font-size:15px">リンク</h3>
+      <div id="links" class="grid2"></div>
     </div>
   </section>
 </main>
@@ -166,12 +171,21 @@
   <label>ローマ字</label><input id="eRoma">
   <label>所属</label><input id="eDept">
   <label>状態</label><select id="eState"><option>在籍</option><option>退職</option></select>
+  <label style="display:flex;align-items:center;gap:8px;margin-top:14px"><input type="checkbox" id="eAdmin" style="width:auto"> 管理者（管理画面に入れる）</label>
   <label>メモ</label><input id="eMemo">
   <div class="err" id="empErr"></div>
-  <div class="acts"><button id="empPin" style="margin-right:auto">暗証番号を再発行</button><button id="empClose">閉じる</button><button class="primary" id="empSave">保存</button></div>
+  <div class="acts"><button id="empPin" style="margin-right:auto">暗証番号を1111に戻す</button><button id="empClose">閉じる</button><button class="primary" id="empSave">保存</button></div>
 </dialog>
 
-<!-- 暗証番号の表示（1回だけ） -->
+<!-- 自分の暗証番号の変更 -->
+<dialog id="dlgMyPin">
+  <h3 style="margin-top:0">暗証番号の変更</h3>
+  <div class="muted" id="myPinLead"></div>
+  <div id="myPinBox"></div>
+  <div class="acts"><button id="myPinClose">閉じる</button></div>
+</dialog>
+
+<!-- 暗証番号の案内（印刷用） -->
 <dialog id="dlgPin">
   <div id="pinSlip">
     <h3>勤怠打刻 ログイン情報 / Thông tin đăng nhập</h3>
@@ -182,10 +196,11 @@
       スマホで次のページを開き、社員IDと暗証番号を入れてください。<br>
       Mở trang dưới đây trên điện thoại, nhập mã nhân viên và mã PIN.<br>
       <b id="pinUrl" style="word-break:break-all"></b><br>
+      最初のログインで自分の数字4桁に変えてください。/ Lần đầu đăng nhập, hãy đổi sang mã PIN 4 số của bạn.<br>
       暗証番号は人に教えないでください。/ Không cho người khác biết mã PIN.
     </div>
   </div>
-  <div class="muted" style="margin-top:12px;color:#a5523f">この番号はこの画面でしか見られません。閉じる前に本人へ渡すか印刷してください。</div>
+  <div class="muted" style="margin-top:12px">最初のログインで本人が自分の4桁に変えます。印刷して渡すこともできます。</div>
   <div class="acts"><button id="pinPrint">印刷</button><button class="primary" id="pinClose">閉じる</button></div>
 </dialog>
 <style>
@@ -228,6 +243,7 @@
         if (!r.ok) { $('lgErr').textContent = APP.errOf(r)[0]; return; }
         state.token = r.token; state.name = r.name;
         sessionStorage.setItem(TOKEN, r.token); sessionStorage.setItem('dk_admin_name', r.name);
+        sessionStorage.setItem('dk_admin_must', r.mustChange ? '1' : '');
         $('lgErr').textContent = '';
         enter();
       }).catch(function (e) { done(false); $('lgErr').textContent = e.message; });
@@ -242,7 +258,26 @@
     var d = new Date(); state.month = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2);
     $('mMonth').value = state.month;
     loadMonth();
+    if (sessionStorage.getItem('dk_admin_must') === '1') openMyPin(true);
   }
+
+  // ---------- 自分の暗証番号 ----------
+  function openMyPin(forced) {
+    $('myPinLead').textContent = forced ? '暗証番号が初期の 1111 のままです。自分だけの数字4桁に変えてください。' : '新しい数字4桁を決めてください。';
+    $('myPinClose').style.display = forced ? 'none' : '';
+    APP.pinForm($('myPinBox'), function (cur, pin, done) {
+      call('changePin', { current: cur, pin: pin }).then(function (r) {
+        if (!r.ok) { done(false, r.error); return; }
+        done(true);
+        state.token = r.token; sessionStorage.setItem(TOKEN, r.token); sessionStorage.removeItem('dk_admin_must');
+        $('dlgMyPin').close(); toast('暗証番号を変えました');
+      }).catch(function () { done(false, 'network'); });
+    }, forced ? '1111' : '');
+    $('dlgMyPin').showModal();
+  }
+  $('myPinClose').onclick = function () { $('dlgMyPin').close(); };
+  $('dlgMyPin').addEventListener('cancel', function (ev) { if (sessionStorage.getItem('dk_admin_must') === '1') ev.preventDefault(); });
+  $('myPinOpen').onclick = function () { openMyPin(false); };
 
   // ---------- タブ ----------
   document.querySelectorAll('nav button').forEach(function (b) {
@@ -430,10 +465,11 @@
   function renderEmployees() {
     var show = $('empShowRetired').checked;
     var list = state.employees.filter(function (e) { return show || e.state !== '退職'; });
-    $('empTbl').innerHTML = list.length ? '<thead><tr><th>社員ID</th><th>氏名</th><th>ローマ字</th><th>所属</th><th>状態</th><th>暗証番号</th><th>メモ</th><th></th></tr></thead><tbody>' +
+    $('empTbl').innerHTML = list.length ? '<thead><tr><th>社員ID</th><th>氏名</th><th>ローマ字</th><th>所属</th><th>状態</th><th>権限</th><th>暗証番号</th><th>メモ</th><th></th></tr></thead><tbody>' +
       list.map(function (e) {
-        return '<tr><td>' + esc(e.id) + '</td><td>' + esc(e.name) + '</td><td>' + esc(e.roma) + '</td><td>' + esc(e.dept) +
-          '</td><td>' + esc(e.state) + '</td><td>' + (e.locked ? '<span class="tag miss">ロック中</span>' : e.hasPin ? '設定済' : '<span class="tag miss">未発行</span>') + '</td><td>' + esc(e.memo) + '</td><td><button class="link" data-edit="' + esc(e.id) + '">編集</button></td></tr>';
+        var pinTag = e.locked ? '<span class="tag miss">ロック中</span>' : !e.hasPin ? '<span class="tag miss">未設定</span>' : e.pinInitial ? '<span class="tag fix">初期 1111</span>' : '本人設定済';
+        return '<tr class="click" data-edit="' + esc(e.id) + '"><td>' + esc(e.id) + '</td><td>' + esc(e.name) + '</td><td>' + esc(e.roma) + '</td><td>' + esc(e.dept) +
+          '</td><td>' + esc(e.state) + '</td><td>' + (e.admin ? '<span class="tag work">管理者</span>' : '') + '</td><td>' + pinTag + '</td><td>' + esc(e.memo) + '</td><td><button class="link">編集</button></td></tr>';
       }).join('') + '</tbody>' : '<tr><td class="empty">社員が登録されていません。「社員を追加」から登録してください</td></tr>';
     $('empTbl').querySelectorAll('[data-edit]').forEach(function (b) {
       b.onclick = function () { openEmp(state.employees.filter(function (e) { return e.id === b.dataset.edit; })[0]); };
@@ -445,6 +481,7 @@
     $('eName').value = e ? e.name : ''; $('eMail').value = e ? e.email : ''; $('eRoma').value = e ? e.roma : '';
     $('eDept').value = e ? e.dept : ''; $('eState').value = e ? e.state : '在籍'; $('eMemo').value = e ? e.memo : '';
     $('eState').disabled = !e; $('empErr').textContent = '';
+    $('eAdmin').checked = !!(e && e.admin);
     $('empPin').style.display = e ? '' : 'none';
     $('dlgEmp').showModal();
   }
@@ -452,7 +489,7 @@
   $('empClose').onclick = function () { $('dlgEmp').close(); };
   $('empSave').onclick = function () {
     var e = { id: state.editEmp ? state.editEmp.id : '', name: $('eName').value, email: $('eMail').value, roma: $('eRoma').value,
-      dept: $('eDept').value, state: $('eState').value, memo: $('eMemo').value };
+      dept: $('eDept').value, state: $('eState').value, memo: $('eMemo').value, admin: $('eAdmin').checked };
     call('saveEmployee', { employee: e }).then(function (r) {
       if (!r.ok) { $('empErr').textContent = errMsg(r); return; }
       $('dlgEmp').close(); loadEmployees();
@@ -461,10 +498,10 @@
   };
   $('empPin').onclick = function () {
     var e = state.editEmp;
-    if (!confirm(e.id + ' ' + e.name + ' の暗証番号を新しくします。\n古い番号と、ログイン中のスマホは使えなくなります。よろしいですか？')) return;
+    if (!confirm(e.id + ' ' + e.name + ' の暗証番号を 1111 に戻します。\n本人は次のログインで新しい番号を決めます。ログイン中のスマホは使えなくなります。よろしいですか？')) return;
     call('issuePin', { id: e.id }).then(function (r) {
       if (!r.ok) { $('empErr').textContent = errMsg(r); return; }
-      $('dlgEmp').close(); loadEmployees(); showPin(r.id, r.name, r.pin);
+      $('dlgEmp').close(); loadEmployees(); toast(r.id + ' の暗証番号を 1111 に戻しました');
     });
   };
 
@@ -499,6 +536,21 @@
       if (!r.ok) return;
       $('setForm').innerHTML = SET1.map(function (k, i) { return field(k, i, r.settings[k[0]] || '', 's1_'); }).join('');
       $('setForm2').innerHTML = SET2.map(function (k, i) { return field(k, i, r.settings[k[0]] || '', 's2_'); }).join('');
+      var base = location.href.replace(/admin\.html.*$/, '');
+      var L = [
+        ['打刻画面（社員に配るURL）', base],
+        ['管理画面', base + 'admin.html'],
+        ['スプレッドシート', r.links && r.links.sheet],
+        ['Apps Script（裏側の処理）', r.links && r.links.script],
+        ['GitHub（画面のコード）', 'https://github.com/vtj-tokuoka-cmyk/kintai-dakoku']
+      ];
+      $('links').innerHTML = L.filter(function (x) { return x[1]; }).map(function (x) {
+        return '<div>' + esc(x[0]) + '</div><div style="word-break:break-all"><a href="' + esc(x[1]) + '" target="_blank" rel="noopener">' + esc(x[1]) + '</a>' +
+          ' <button class="link" data-copy="' + esc(x[1]) + '">コピー</button></div>';
+      }).join('');
+      $('links').querySelectorAll('[data-copy]').forEach(function (b) {
+        b.onclick = function () { navigator.clipboard.writeText(b.dataset.copy).then(function () { toast('コピーしました'); }); };
+      });
     });
   }
   function saveSet(list, prefix) {
