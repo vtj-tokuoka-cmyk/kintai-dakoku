@@ -7,58 +7,58 @@
 <title>勤怠打刻 管理</title>
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif; background: #f4f5f7; color: #1f2329; font-size: 14px; }
-  header { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; padding: 0 20px; min-height: 52px; background: #fff; border-bottom: 1px solid #dfe1e5; }
+  body { margin: 0; font-family: "Helvetica Neue", "Segoe UI", Arial, "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif; background: #fafafc; color: #3d4a53; font-size: 14px; letter-spacing: .04em; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; padding: 0 20px; min-height: 52px; background: #fafafc; border-bottom: 1px solid #e6e8eb; }
   @media (max-width: 720px) { header nav { order: 3; flex-basis: 100%; } }
   header .title { font-weight: 700; font-size: 16px; white-space: nowrap; }
   nav { display: flex; gap: 2px; flex: 1; overflow-x: auto; }
-  nav button { background: none; border: 0; border-bottom: 3px solid transparent; height: 52px; padding: 0 14px; font-size: 14px; cursor: pointer; color: #5f6368; white-space: nowrap; }
-  nav button.on { color: #1a73e8; border-bottom-color: #1a73e8; font-weight: 600; }
-  nav .badge { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: #d93025; color: #fff; font-size: 11px; line-height: 18px; margin-left: 4px; }
-  #who { color: #5f6368; font-size: 13px; white-space: nowrap; }
+  nav button { background: none; border: 0; border-radius: 0; border-bottom: 2px solid transparent; height: 52px; padding: 0 14px; font-size: 14px; cursor: pointer; color: #8a959c; white-space: nowrap; letter-spacing: .08em; }
+  nav button.on { color: #3d4a53; border-bottom-color: #3d4a53; font-weight: 600; }
+  nav .badge { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: #a5523f; color: #fff; font-size: 11px; line-height: 18px; margin-left: 4px; }
+  #who { color: #8a959c; font-size: 13px; white-space: nowrap; }
   main { padding: 20px; max-width: 1200px; margin: 0 auto; }
-  .panel { background: #fff; border: 1px solid #dfe1e5; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+  .panel { background: #fff; border: 0; border-radius: 20px; padding: 20px 22px; margin-bottom: 16px; }
   .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
   .bar .sp { flex: 1; }
-  input, select, textarea { font: inherit; padding: 6px 8px; border: 1px solid #c4c7c5; border-radius: 4px; background: #fff; }
-  button { font: inherit; padding: 6px 14px; border: 1px solid #c4c7c5; border-radius: 4px; background: #fff; cursor: pointer; }
-  button:hover { background: #f1f3f4; }
-  button.primary { background: #1a73e8; border-color: #1a73e8; color: #fff; }
-  button.primary:hover { background: #1765cc; }
-  button.danger { color: #c5221f; }
-  button.link { border: 0; background: none; color: #1a73e8; padding: 2px 4px; }
+  input, select, textarea { font: inherit; padding: 6px 8px; border: 1px solid #e0e3e6; border-radius: 10px; background: #fff; color: #3d4a53; }
+  button { font: inherit; padding: 7px 16px; border: 1px solid #e0e3e6; border-radius: 999px; background: #fff; color: #3d4a53; cursor: pointer; letter-spacing: .06em; }
+  button:hover { background: #f1f2f4; }
+  button.primary { background: #3d4a53; border-color: #3d4a53; color: #fff; }
+  button.primary:hover { background: #505c64; }
+  button.danger { color: #a5523f; }
+  button.link { border: 0; background: none; color: #626f78; text-decoration: underline; text-underline-offset: 3px; padding: 2px 4px; }
   table { border-collapse: collapse; width: 100%; }
-  th, td { border-bottom: 1px solid #ebedf0; padding: 7px 8px; text-align: left; white-space: nowrap; }
-  th { background: #f8f9fa; font-weight: 600; color: #3c4043; }
+  th, td { border-bottom: 1px solid #eceef0; padding: 7px 8px; text-align: left; white-space: nowrap; }
+  th { background: #fff; font-weight: 500; color: #8a959c; font-size: 12px; letter-spacing: .08em; }
   td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-  tr.click { cursor: pointer; } tr.click:hover td { background: #f8f9fa; }
-  tr.sel td { background: #e8f0fe; }
+  tr.click { cursor: pointer; } tr.click:hover td { background: #f5f6f8; }
+  tr.sel td { background: #eef0f2; }
   .tag { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; border: 1px solid; }
-  .tag.ok { color: #137333; border-color: #9ccc9e; }
-  .tag.work { color: #1a73e8; border-color: #a8c7fa; }
-  .tag.miss { color: #c5221f; border-color: #f4a7a1; background: #fce8e6; }
-  .tag.fix { color: #7a5200; border-color: #f2cc60; }
-  .tag.cancel { color: #80868b; border-color: #dadce0; text-decoration: line-through; }
-  .ot1 { background: #fef7e0; } .ot2 { background: #fce8b2; } .ot3 { background: #f6aea9; }
-  .muted { color: #80868b; font-size: 12px; }
-  .empty { color: #80868b; padding: 20px; text-align: center; }
+  .tag.ok { color: #626f78; border-color: #d5d9dc; }
+  .tag.work { color: #fff; border-color: #3d4a53; background: #3d4a53; }
+  .tag.miss { color: #a5523f; border-color: #e3c4bb; background: #f7ece8; }
+  .tag.fix { color: #5a4a3a; border-color: #d9cdbd; background: #f3eee7; }
+  .tag.cancel { color: #8a959c; border-color: #e0e3e6; text-decoration: line-through; }
+  .ot1 { background: #f3eee7; } .ot2 { background: #e6dccd; } .ot3 { background: #efd6cd; }
+  .muted { color: #8a959c; font-size: 12px; }
+  .empty { color: #8a959c; padding: 20px; text-align: center; }
   .scroll { overflow-x: auto; }
   #login { max-width: 400px; margin: 80px auto; text-align: center; }
   .lgf { text-align: left; max-width: 280px; margin: 20px auto 8px; }
-  .lgf label { display: block; margin-bottom: 10px; color: #3c4043; }
+  .lgf label { display: block; margin-bottom: 10px; color: #626f78; }
   .lgf input { display: block; width: 100%; margin-top: 4px; font-size: 16px; padding: 8px 10px; }
-  .lgf button { width: 100%; padding: 10px; background: #1a73e8; border-color: #1a73e8; color: #fff; font-weight: 600; }
-  .pinbox { font-size: 40px; font-weight: 800; letter-spacing: 8px; text-align: center; padding: 12px; border: 2px dashed #1a73e8; border-radius: 8px; margin: 12px 0; font-variant-numeric: tabular-nums; }
-  .err { color: #c5221f; margin-top: 8px; min-height: 1.2em; }
-  dialog { border: 1px solid #dfe1e5; border-radius: 8px; padding: 20px; width: min(480px, 92vw); }
-  dialog::backdrop { background: rgba(32,33,36,.4); }
+  .lgf button { width: 100%; padding: 12px; background: #3d4a53; border-color: #3d4a53; color: #fff; font-weight: 600; }
+  .pinbox { font-size: 40px; font-weight: 800; letter-spacing: 8px; text-align: center; padding: 12px; border: 2px dashed #8a959c; border-radius: 16px; margin: 12px 0; font-variant-numeric: tabular-nums; }
+  .err { color: #a5523f; margin-top: 8px; min-height: 1.2em; }
+  dialog { border: 0; border-radius: 24px; padding: 24px; color: #3d4a53; width: min(480px, 92vw); }
+  dialog::backdrop { background: rgba(61,74,83,.5); }
   dialog h3 { margin: 0 0 12px; font-size: 16px; }
-  dialog label { display: block; margin: 10px 0 4px; color: #3c4043; }
+  dialog label { display: block; margin: 10px 0 4px; color: #626f78; }
   dialog input, dialog textarea, dialog select { width: 100%; }
   dialog .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
   .grid2 { display: grid; grid-template-columns: 240px 1fr; gap: 10px 16px; align-items: center; }
   @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
-  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #202124; color: #fff; padding: 10px 18px; border-radius: 6px; display: none; z-index: 10; }
+  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #3d4a53; color: #fff; padding: 10px 20px; border-radius: 999px; display: none; z-index: 10; }
 </style>
 </head>
 <body>
@@ -185,7 +185,7 @@
       暗証番号は人に教えないでください。/ Không cho người khác biết mã PIN.
     </div>
   </div>
-  <div class="muted" style="margin-top:12px;color:#c5221f">この番号はこの画面でしか見られません。閉じる前に本人へ渡すか印刷してください。</div>
+  <div class="muted" style="margin-top:12px;color:#a5523f">この番号はこの画面でしか見られません。閉じる前に本人へ渡すか印刷してください。</div>
   <div class="acts"><button id="pinPrint">印刷</button><button class="primary" id="pinClose">閉じる</button></div>
 </dialog>
 <style>

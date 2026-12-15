@@ -62,6 +62,9 @@ try {
   check('社員ログイン', S1.ok && S1.name === 'NGUYEN VAN AN', S1);
   var t1 = S1.token, t3 = login('E0004').token;
   check('社員は管理ログインできない', login('E0004', 'admin').error === 'forbidden');
+  var au1 = login('E0001', 'auto'), au2 = login('E0004', 'auto');
+  check('打刻画面から管理者IDで入ると管理者扱い', au1.ok && au1.admin === true && api({ action: 'month', token: au1.token, month: '2026-12' }).ok);
+  check('打刻画面から社員IDで入ると社員扱い', au2.ok && au2.admin === false && api({ action: 'month', token: au2.token, month: '2026-12' }).error === 'forbidden');
   check('社員トークンでは管理APIを使えない', api({ action: 'month', token: t1, month: '2026-12' }).error === 'forbidden');
 
   // ---- ロック ----

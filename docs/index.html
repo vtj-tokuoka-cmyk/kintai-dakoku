@@ -4,89 +4,107 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#fafafc">
 <title>勤怠打刻 / Chấm công</title>
 <style>
+  :root {
+    --ink: #3d4a53;      /* 文字・出勤ボタン（スレート） */
+    --ink2: #626f78;     /* 補助の文字 */
+    --mist: #8a959c;     /* さらに薄い文字 */
+    --paper: #fafafc;    /* 背景 */
+    --card: #ffffff;
+    --line: #e6e8eb;
+    --biscuit: #d9cdbd;  /* 退勤ボタン（ビスケット色） */
+    --biscuit-ink: #5a4a3a;
+    --alert: #a5523f;    /* 漏れ・エラー（くすんだ赤茶） */
+  }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; }
   body {
-    font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif;
-    background: #f4f5f7; color: #1f2329; min-height: 100vh;
+    font-family: "Helvetica Neue", "Segoe UI", Arial, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    font-weight: 500; background: var(--paper); color: var(--ink); min-height: 100vh;
+    letter-spacing: .06em; line-height: 1.7;
   }
+  .lbl { font-size: 12px; color: var(--mist); letter-spacing: .08em; font-weight: 400; }
   header {
     display: flex; align-items: center; justify-content: space-between;
-    padding: 10px 16px; padding-top: max(10px, env(safe-area-inset-top));
-    background: #fff; border-bottom: 1px solid #dfe1e5;
+    padding: 18px 22px; padding-top: max(18px, env(safe-area-inset-top));
   }
-  header .title { font-weight: 700; font-size: 16px; }
-  header .title small { font-weight: 400; color: #5f6368; margin-left: 6px; font-size: 12px; }
-  header button { background: none; border: 0; color: #5f6368; font-size: 13px; padding: 6px; }
-  .wrap { max-width: 480px; margin: 0 auto; padding: 16px; }
-  .card { background: #fff; border: 1px solid #dfe1e5; border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+  header .title { font-weight: 600; font-size: 17px; letter-spacing: .18em; }
+  header .title { white-space: nowrap; }
+  header .title small { font-weight: 400; color: var(--mist); margin-left: 8px; font-size: 11px; letter-spacing: .04em; }
+  header button { background: none; border: 1px solid var(--line); border-radius: 999px; color: var(--ink2); font-size: 12px; padding: 6px 12px; font-family: inherit; letter-spacing: .02em; white-space: nowrap; }
+  .wrap { max-width: 460px; margin: 0 auto; padding: 4px 20px 32px; }
+  .card { background: var(--card); border-radius: 24px; padding: 22px 20px; margin-bottom: 18px; }
   .who { display: flex; justify-content: space-between; align-items: baseline; }
-  .who .nm { font-size: 18px; font-weight: 700; }
-  .who .id { color: #80868b; font-size: 12px; }
-  .clock { text-align: center; margin: 8px 0 4px; }
-  #date { color: #5f6368; font-size: 15px; }
-  #time { font-size: 56px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 1px; line-height: 1.15; }
-  #state { text-align: center; font-size: 15px; padding: 8px; border-radius: 8px; margin-top: 6px; }
-  #state.work { background: #e8f0fe; color: #174ea6; }
-  #state.off { background: #f1f3f4; color: #5f6368; }
-  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .who .nm { font-size: 17px; font-weight: 600; letter-spacing: .1em; }
+  .who .id { color: var(--mist); font-size: 12px; letter-spacing: .12em; }
+  .clock { text-align: center; margin: 14px 0 6px; }
+  #date { color: var(--ink2); font-size: 14px; letter-spacing: .1em; }
+  #time { font-size: 58px; font-weight: 300; font-variant-numeric: tabular-nums; letter-spacing: .08em; line-height: 1.2; }
+  #state { text-align: center; font-size: 14px; padding: 9px 12px; border-radius: 999px; margin-top: 10px; letter-spacing: .08em; }
+  #state.work { background: var(--ink); color: #fff; }
+  #state.off { background: var(--paper); color: var(--ink2); }
+  .btns { display: flex; justify-content: center; gap: 22px; margin: 26px 0 28px; }
   .pbtn {
-    border: 0; border-radius: 14px; padding: 22px 8px; color: #fff; font-family: inherit; cursor: pointer;
-    display: flex; flex-direction: column; align-items: center; gap: 2px; transition: transform .05s, opacity .2s;
+    width: 148px; height: 148px; border-radius: 50%; border: 0; font-family: inherit; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    transition: transform .08s, opacity .2s; letter-spacing: .2em;
   }
-  .pbtn:active { transform: scale(.97); }
-  .pbtn .jp { font-size: 30px; font-weight: 800; }
-  .pbtn .vn { font-size: 15px; font-weight: 600; opacity: .95; }
-  .pbtn.in { background: #1a73e8; }
-  .pbtn.out { background: #d93025; }
-  .pbtn.dim { opacity: .38; }
+  .pbtn:active { transform: scale(.96); }
+  .pbtn .jp { font-size: 28px; font-weight: 600; padding-left: .2em; }
+  .pbtn .vn { font-size: 12px; font-weight: 400; letter-spacing: .12em; opacity: .85; }
+  .pbtn.in { background: var(--ink); color: #fff; }
+  .pbtn.out { background: var(--biscuit); color: var(--biscuit-ink); }
+  .pbtn.dim { opacity: .35; }
   .pbtn:disabled { opacity: .3; cursor: default; }
-  #msg { display: none; text-align: center; padding: 14px; border-radius: 10px; margin-bottom: 14px; font-size: 16px; }
-  #msg .big { font-size: 26px; font-weight: 800; }
-  #msg.in { display: block; background: #e8f0fe; color: #174ea6; border: 1px solid #1a73e8; }
-  #msg.out { display: block; background: #fce8e6; color: #a50e0e; border: 1px solid #d93025; }
-  #msg.warn { display: block; background: #fef7e0; color: #7a5200; border: 1px solid #f9ab00; }
-  #msg.err { display: block; background: #fff; color: #a50e0e; border: 1px solid #d93025; }
-  #msg .note { font-size: 14px; margin-top: 6px; }
-  h2 { font-size: 13px; color: #5f6368; font-weight: 600; margin: 0 0 8px; }
+  @media (max-width: 360px) { .pbtn { width: 128px; height: 128px; } }
+  #msg { display: none; text-align: center; padding: 18px 16px; border-radius: 24px; margin-bottom: 18px; font-size: 14px; letter-spacing: .06em; }
+  #msg .big { font-size: 24px; font-weight: 600; letter-spacing: .12em; }
+  #msg.in { display: block; background: var(--ink); color: #fff; }
+  #msg.out { display: block; background: var(--biscuit); color: var(--biscuit-ink); }
+  #msg.warn { display: block; background: #efe9e1; color: var(--biscuit-ink); }
+  #msg.err { display: block; background: #fff; color: var(--alert); border: 1px solid #e9d3cc; }
+  #msg .note { font-size: 13px; margin-top: 8px; line-height: 1.7; }
+  h2 { font-size: 14px; font-weight: 600; margin: 0 0 10px; letter-spacing: .12em; }
+  h2 .lbl { margin-left: 6px; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  td { padding: 7px 4px; border-bottom: 1px solid #f1f3f4; font-variant-numeric: tabular-nums; }
-  td.st { text-align: right; font-size: 12px; }
-  .st-miss { color: #c5221f; font-weight: 600; }
-  .muted { color: #80868b; font-size: 12px; }
-  #login { text-align: center; padding: 32px 16px; }
-  #login p { color: #3c4043; line-height: 1.7; }
-  .lgf { text-align: left; max-width: 320px; margin: 18px auto 8px; }
-  .lgf label { display: block; font-size: 14px; color: #3c4043; margin-bottom: 12px; }
-  .lgf input { display: block; width: 100%; margin-top: 4px; font-size: 22px; padding: 10px 12px; border: 1px solid #c4c7c5; border-radius: 8px; font-family: inherit; letter-spacing: 2px; }
-  .lgf button { width: 100%; font-size: 18px; font-weight: 700; padding: 14px; border: 0; border-radius: 10px; background: #1a73e8; color: #fff; font-family: inherit; margin-top: 4px; }
+  td { padding: 10px 2px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  tr:last-child td { border-bottom: 0; }
+  td.st { text-align: right; font-size: 12px; color: var(--ink2); }
+  .st-miss { color: var(--alert) !important; font-weight: 600; }
+  .muted { color: var(--mist); font-size: 12px; line-height: 1.8; }
+  #login { text-align: center; padding: 34px 22px; }
+  #login p { color: var(--ink2); }
+  .lgf { text-align: left; max-width: 320px; margin: 22px auto 8px; }
+  .lgf label { display: block; font-size: 13px; color: var(--ink2); margin-bottom: 14px; letter-spacing: .08em; }
+  .lgf input { display: block; width: 100%; margin-top: 6px; font-size: 22px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 14px; font-family: inherit; letter-spacing: .2em; color: var(--ink); background: var(--paper); }
+  .lgf input:focus { outline: none; border-color: var(--ink2); background: #fff; }
+  .lgf button { width: 100%; font-size: 16px; font-weight: 600; padding: 15px; border: 0; border-radius: 999px; background: var(--ink); color: #fff; font-family: inherit; margin-top: 8px; letter-spacing: .14em; }
   .lgf button:disabled { opacity: .5; }
-  .err { color: #c5221f; margin-top: 10px; line-height: 1.6; }
+  .err { color: var(--alert); margin-top: 10px; line-height: 1.7; font-size: 14px; }
   /* 確認シート */
-  #sheet { position: fixed; inset: 0; background: rgba(32,33,36,.45); display: none; align-items: flex-end; justify-content: center; z-index: 10; }
-  #sheet .box { background: #fff; width: 100%; max-width: 480px; border-radius: 16px 16px 0 0; padding: 20px 16px; padding-bottom: max(20px, env(safe-area-inset-bottom)); }
-  #sheet .q { font-size: 20px; font-weight: 700; text-align: center; }
-  #sheet .qv { text-align: center; color: #5f6368; margin: 4px 0 6px; }
-  #sheet .sub { text-align: center; color: #7a5200; background: #fef7e0; border-radius: 8px; padding: 8px; font-size: 14px; margin: 8px 0; }
-  #sheet .row { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; margin-top: 14px; }
-  #sheet button { font-family: inherit; font-size: 17px; padding: 14px; border-radius: 10px; border: 1px solid #c4c7c5; background: #fff; }
-  #sheet button.go { border: 0; color: #fff; background: #d93025; font-weight: 700; }
+  #sheet { position: fixed; inset: 0; background: rgba(61,74,83,.5); display: none; align-items: flex-end; justify-content: center; z-index: 10; }
+  #sheet .box { background: #fff; width: 100%; max-width: 460px; border-radius: 28px 28px 0 0; padding: 26px 20px; padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+  #sheet .q { font-size: 19px; font-weight: 600; text-align: center; letter-spacing: .1em; }
+  #sheet .qv { text-align: center; color: var(--ink2); margin: 4px 0 6px; font-size: 14px; }
+  #sheet .sub { text-align: center; color: var(--biscuit-ink); background: #efe9e1; border-radius: 14px; padding: 10px; font-size: 13px; margin: 10px 0; }
+  #sheet .row { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; margin-top: 18px; }
+  #sheet button { font-family: inherit; font-size: 16px; padding: 15px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--ink2); letter-spacing: .08em; }
+  #sheet button.go { border: 0; color: var(--biscuit-ink); background: var(--biscuit); font-weight: 600; }
 </style>
 </head>
 <body>
 <header>
-  <div class="title">勤怠打刻<small>Chấm công</small></div>
+  <div class="title">勤怠打刻<small>( Chấm công )</small></div>
   <button id="logout" style="display:none">ログアウト / Đăng xuất</button>
 </header>
 
 <div class="wrap">
   <!-- ログイン -->
   <div id="login" class="card" style="display:none">
-    <div style="font-size:18px;font-weight:700">ログイン</div>
-    <div class="muted" style="margin-top:4px">Đăng nhập</div>
+    <div style="font-size:18px;font-weight:600;letter-spacing:.16em">ログイン</div>
+    <div class="lbl" style="margin-top:2px">( Đăng nhập )</div>
     <div id="gbtn"></div>
     <div class="err" id="loginErr"></div>
     <p class="muted">一度ログインすると、このスマホでは30日間そのまま使えます。<br>Sau khi đăng nhập, bạn có thể dùng trong 30 ngày trên điện thoại này.</p>
@@ -106,13 +124,13 @@
 
     <div id="msg"></div>
 
-    <div class="btns" style="margin-bottom:14px">
+    <div class="btns">
       <button class="pbtn in" id="bIn"><span class="jp">出勤</span><span class="vn">VÀO LÀM</span></button>
       <button class="pbtn out" id="bOut"><span class="jp">退勤</span><span class="vn">TAN LÀM</span></button>
     </div>
 
     <div class="card">
-      <h2>最近の記録 / Lịch sử gần đây</h2>
+      <h2>最近の記録<span class="lbl">( Lịch sử gần đây )</span></h2>
       <table id="hist"></table>
       <div class="muted" style="margin-top:8px">間違いや押し忘れは管理者に伝えてください。<br>Nếu chấm sai hoặc quên chấm, hãy báo cho quản lý.</div>
     </div>
@@ -151,9 +169,14 @@
     if (errCode) { var e = APP.errText(errCode); $('loginErr').innerHTML = esc(e[0]) + '<br>' + esc(e[1]); }
     APP.loginForm($('gbtn'), function (id, pin, done) {
       $('loginErr').textContent = '確認中… / Đang xác minh…';
-      APP.api({ action: 'login', id: id, pin: pin }).then(function (r) {
+      APP.api({ action: 'login', id: id, pin: pin, mode: 'auto' }).then(function (r) {
         done(r.ok);
         if (!r.ok) { var e = APP.errOf(r); $('loginErr').innerHTML = esc(e[0]) + '<br>' + esc(e[1]); return; }
+        if (r.admin) {
+          // 管理者IDなら管理画面へ
+          sessionStorage.setItem('dk_admin_token', r.token); sessionStorage.setItem('dk_admin_name', r.name);
+          location.href = 'admin.html'; return;
+        }
         localStorage.setItem(TOKEN, r.token);
         $('loginErr').textContent = '';
         load();

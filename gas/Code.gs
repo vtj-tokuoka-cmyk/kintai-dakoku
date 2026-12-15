@@ -178,11 +178,12 @@ function login_(req) {
     if (emp.fails || emp.lockUntil) sh.getRange(emp.row, E.FAIL + 1, 1, 2).setValues([[0, '']]);
     if (emp.state !== '在籍') { log_('ログイン', id, 'NG', '状態=' + emp.state); return { ok: false, error: 'retired' }; }
 
-    var wantAdmin = req.mode === 'admin';
+    // mode: 'admin'＝管理画面から／'auto'＝打刻画面から（管理者IDなら管理者として入れる）
+    var wantAdmin = req.mode === 'admin' || (req.mode === 'auto' && isAdmin_(id));
     if (wantAdmin && !isAdmin_(id)) { log_('管理ログイン', id, 'NG', '管理者でない'); return { ok: false, error: 'forbidden' }; }
     log_(wantAdmin ? '管理ログイン' : 'ログイン', id, 'OK', '');
     var ttl = wantAdmin ? SESSION_HOURS_ADMIN * 3600000 : SESSION_DAYS_STAFF * 86400000;
-    return { ok: true, token: issue_(emp, wantAdmin, ttl), id: id, name: emp.name };
+    return { ok: true, token: issue_(emp, wantAdmin, ttl), id: id, name: emp.name, admin: wantAdmin };
   } finally {
     lock.releaseLock();
   }
