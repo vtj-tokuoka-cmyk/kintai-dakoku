@@ -22,7 +22,7 @@
     var last = localStorage.getItem('dk_last_id') || '';
     el.innerHTML =
       '<form class="lgf" autocomplete="on">' +
-      '<label>社員ID / Mã nhân viên<input name="id" autocapitalize="characters" autocomplete="username" placeholder="E0001" value="' + esc(last) + '"></label>' +
+      '<label>社員ID / Mã nhân viên<input name="id" autocapitalize="characters" autocomplete="username" placeholder="E01" value="' + esc(last) + '"></label>' +
       '<label>暗証番号 / Mã PIN<input name="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="current-password" placeholder="••••••"></label>' +
       '<button type="submit">ログイン / Đăng nhập</button>' +
       '</form>';
@@ -31,7 +31,7 @@
     f.onsubmit = function (ev) {
       ev.preventDefault();
       var id = f.id.value.trim().toUpperCase().replace(/\s/g, ''), pin = f.pin.value.trim();
-      if (/^\d+$/.test(id)) id = 'E' + ('000' + id).slice(-4);   // 「1」→ E0001
+      if (/^\d+$/.test(id)) id = 'E' + String(Number(id)).padStart(2, '0');   // 「1」→ E01
       if (!id || !pin) return;
       f.querySelector('button').disabled = true;
       cb(id, pin, function (ok) {

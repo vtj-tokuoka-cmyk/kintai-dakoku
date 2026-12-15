@@ -36,7 +36,7 @@ var SETTINGS_DEFAULT = [
   ['休憩が入る拘束時間(分)', '360', 'これを超えたら休憩を引く（360＝6時間）'],
   ['始業前の出勤は始業から数える', 'はい', 'はい／いいえ。早出は申請制のため既定は「はい」'],
   ['日付の切替時刻', '5', 'この時刻（時）より前の打刻は前日扱い'],
-  ['管理者の社員ID', 'E0001', '管理画面に入れる人。カンマ区切り（例 E0001,E0005）']
+  ['管理者の社員ID', 'K01', '管理画面に入れる人。カンマ区切り（例 K01,E05）']
 ];
 
 var SESSION_DAYS_STAFF = 30;
@@ -94,7 +94,7 @@ function route_(req) {
 
 /**
  * 新しいスプレッドシートで1回だけ実行。
- * 最初の管理者 E0001 を作り、暗証番号を実行ログに表示する（この1回だけ）。
+ * 最初の管理者 K01 を作り、暗証番号を実行ログに表示する（この1回だけ）。
  */
 function setup() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -121,9 +121,9 @@ function setup() {
   var msg;
   if (emp.getLastRow() < 2) {
     var pin = newPin_();
-    emp.appendRow(['E0001', '管理者', '', '', '在籍', '', fmt_(new Date(), 'yyyy-MM-dd'), '最初の管理者（氏名は管理画面で直す）',
-      pinHash_('E0001', pin), 0, '']);
-    msg = '準備できました。管理画面に 社員ID「E0001」 暗証番号「' + pin + '」 で入れます。' +
+    emp.appendRow(['K01', '管理者', '', '', '在籍', '', fmt_(new Date(), 'yyyy-MM-dd'), '最初の管理者（氏名は管理画面で直す）',
+      pinHash_('K01', pin), 0, '']);
+    msg = '準備できました。管理画面に 社員ID「K01」 暗証番号「' + pin + '」 で入れます。' +
       'この番号はここにしか表示されないので控えてください。';
   } else {
     msg = 'シートは準備済みです（社員がいるので管理者は作りませんでした）。';
@@ -561,7 +561,7 @@ function adminSaveEmployee_(req, ses) {
       var m = String(r[E.ID]).match(/^E(\d+)$/);
       if (m) max = Math.max(max, Number(m[1]));
     });
-    var id = 'E' + ('000' + (max + 1)).slice(-4);
+    var id = 'E' + String(max + 1).padStart(2, '0');   // 社員は E01, E02 …（管理者は K01）
     var pin = newPin_();
     sh.appendRow([id, name, e.roma || '', e.dept || '', '在籍', mail, fmt_(new Date(), 'yyyy-MM-dd'), e.memo || '',
       pinHash_(id, pin), 0, '']);

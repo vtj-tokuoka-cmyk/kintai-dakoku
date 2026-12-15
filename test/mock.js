@@ -205,12 +205,12 @@
   };
 
   // 画面確認用（/mock/）：空ならシートを作り、デモ用の暗証番号を入れる
-  //   管理者 E0001 / 246810　　社員 E0002 NGUYEN VAN AN / 135790
+  //   管理者 K01 / 246810　　社員 E01 NGUYEN VAN AN / 135790
   if (location.pathname.indexOf('/mock/') === 0 && !store.sheets['設定']) {
     setup();
     var emp = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('社員');
     emp.getRange(2, 2).setValue('管理 太郎');
-    emp.getRange(2, 9).setValue(pinHash_('E0001', '246810'));
-    emp.appendRow(['E0002', 'NGUYEN VAN AN', 'NGUYEN VAN AN', '本社', '在籍', '', '2026-12-01', '', pinHash_('E0002', '135790'), 0, '']);
+    emp.getRange(2, 9).setValue(pinHash_('K01', '246810'));
+    emp.appendRow(['E01', 'NGUYEN VAN AN', 'NGUYEN VAN AN', '本社', '在籍', '', '2026-12-01', '', pinHash_('E01', '135790'), 0, '']);
   }
 })();
