@@ -293,6 +293,8 @@ function meOf_(emp, s) {
   var today = bizDate_(new Date(), s);
   var recent = recentRecordsOf_(sheet_(SH.REC), emp.id, 10);
   recent.forEach(function (r) { staleToMiss_(r, today); });
+  // 新しい時刻の順に並べる（手入力や承認で足した古い日の記録が先頭に来ないように）
+  recent.sort(function (a, b) { var x = a.in || a.out, y = b.in || b.out; return x < y ? 1 : x > y ? -1 : b.row - a.row; });
   var open = recent.filter(function (r) { return r.state === '勤務中' && r.date === today; })[0] || null;
   // 今日いちばん最後に退勤した記録（「退勤済み」の表示と、押し直しの確認に使う）
   var done = recent.filter(function (r) { return r.date === today && r.out; })[0] || null;
@@ -321,16 +323,21 @@ function punch_(req, ses) {
     var now = new Date();
     var today = bizDate_(now, s);
     var sh = sheet_(SH.REC);
-    var last = lastRecordOf_(sh, emp.id);
-    var openToday = last && last.row[R.STATE] === '勤務中' && last.row[R.DATE] === today;
-    var openOld = last && last.row[R.STATE] === '勤務中' && last.row[R.DATE] !== today;
-    var missed = '';
-
-    if (openOld) {
-      // 前日以前の出勤が開いたまま → 退勤漏れとして閉じる
-      sh.getRange(last.rowNo, R.STATE + 1).setValue('退勤漏れ');
-      missed = last.row[R.DATE];
-    }
+    // この社員の新しいほうの記録を中身で見る（管理者の手入力や承認で、行の並びは日付の順と限らない）
+    var open = null, lastOut = null, missed = '';
+    rowsOf_(sh, emp.id, 40).forEach(function (x) {
+      var st = x.row[R.STATE], d = x.row[R.DATE];
+      if (st === '勤務中' && d === today) {
+        if (!open) open = x;   // 今日の出勤が開いている
+      } else if (st === '勤務中') {
+        // 前日以前の出勤が開いたまま → 退勤漏れとして閉じる
+        sh.getRange(x.rowNo, R.STATE + 1).setValue('退勤漏れ');
+        if (d > missed) missed = d;
+      }
+      // 今日いちばん遅い退勤（押し直しの判定に使う）
+      if (d === today && x.row[R.OUT] instanceof Date && (!lastOut || x.row[R.OUT].getTime() > lastOut.getTime())) lastOut = x.row[R.OUT];
+    });
+    var openToday = !!open, last = open;
 
     var res;
     if (type === '出勤') {
@@ -349,10 +356,9 @@ function punch_(req, ses) {
       log_('退勤', emp.id, 'OK', fmt_(now, 'yyyy-MM-dd HH:mm:ss'));
       res = { ok: true, result: 'done', type: '退勤', name: emp.name, time: fmt_(now, 'HH:mm'),
         inTime: fmt_(inTime, 'HH:mm'), work: calc.work, missedOut: missed };
-    } else if (last && last.row[R.DATE] === today && last.row[R.OUT] instanceof Date &&
-        now.getTime() - last.row[R.OUT].getTime() < DOUBLE_OUT_MIN * 60000) {
+    } else if (lastOut && now.getTime() - lastOut.getTime() < DOUBLE_OUT_MIN * 60000) {
       // 退勤した直後の押し直し（電波が悪くて2回押した等）→ 出勤漏れの行を増やさない
-      res = { ok: true, result: 'already', type: '退勤', name: emp.name, time: fmt_(last.row[R.OUT], 'HH:mm') };
+      res = { ok: true, result: 'already', type: '退勤', name: emp.name, time: fmt_(lastOut, 'HH:mm') };
     } else {
       // 今日の出勤がない → 出勤漏れとして退勤だけ残す（本人の依頼か管理者の修正で出勤時刻を入れる）
       sh.appendRow([newId_(), today, emp.id, emp.name, '', now, '出勤漏れ', '', '', '', '', '', '', '']);
@@ -367,20 +373,20 @@ function punch_(req, ses) {
   }
 }
 
-/** その社員の一番新しい記録（下から最大3000行を見る）。取消は飛ばす。 */
-function lastRecordOf_(sh, empId) {
+/** その社員の記録を、下の行から最大 n 件（シートは下から最大3000行を見る）。取消は飛ばす。日付は 'yyyy-MM-dd' にそろえる */
+function rowsOf_(sh, empId, n) {
   var lastRow = sh.getLastRow();
-  if (lastRow < 2) return null;
-  var n = Math.min(lastRow - 1, 3000);
-  var start = lastRow - n + 1;
-  var vals = sh.getRange(start, 1, n, REC_H.length).getValues();
-  for (var i = vals.length - 1; i >= 0; i--) {
+  if (lastRow < 2) return [];
+  var m = Math.min(lastRow - 1, 3000);
+  var start = lastRow - m + 1;
+  var vals = sh.getRange(start, 1, m, REC_H.length).getValues(), out = [];
+  for (var i = vals.length - 1; i >= 0 && out.length < n; i--) {
     if (String(vals[i][R.EMP]) === empId && vals[i][R.STATE] !== '取消') {
       vals[i][R.DATE] = ymd_(vals[i][R.DATE]);
-      return { rowNo: start + i, row: vals[i] };
+      out.push({ rowNo: start + i, row: vals[i] });
     }
   }
-  return null;
+  return out;
 }
 
 function recentRecordsOf_(sh, empId, n) {

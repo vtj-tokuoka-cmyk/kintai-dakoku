@@ -256,9 +256,15 @@ try {
   check('承認できる', api({ action: 'resolveRequest', token: T, id: rq3.id, approve: true }).ok);
   me = api({ action: 'me', token: t1 });
   check('承認後も勤務中のまま・出勤だけ 8:30 に', me.working === true && me.openIn === '08:30', me);
+  // 勤務中に、管理者が別の日の記録を手入力する（シートではこの行がいちばん下に来る）
+  api({ action: 'addRecord', token: T, empId: 'E01', in: '2026-12-13 09:00', out: '2026-12-13 18:00', reason: '打刻忘れ' });
+  me = api({ action: 'me', token: t1 });
+  check('勤務中に別の日の手入力が入っても勤務中のまま・最近の記録は新しい順', me.working === true && me.recent[0].date === '2026-12-24' && me.recent[0].state === '勤務中', me.recent[0]);
+  at('2026-12-24T12:00:00');
+  check('そのあと出勤を押しても二重にならない', api({ action: 'punch', token: t1, type: '出勤' }).result === 'already');
   at('2026-12-24T18:00:00');
   p = api({ action: 'punch', token: t1, type: '退勤' });
-  check('退勤：実働 8:00・状態は退勤済み', p.work === 480 && p.me.working === false && p.me.doneOut === '18:00', p);
+  check('退勤：今日の出勤につながる（出勤漏れにならない）・実働 8:00', p.result === 'done' && !p.missedIn && p.inTime === '08:30' && p.work === 480 && p.me.working === false && p.me.doneOut === '18:00', p);
   var nRec = ss.getSheetByName('打刻記録').getLastRow();
   at('2026-12-24T18:03:00');
   p = api({ action: 'punch', token: t1, type: '退勤' });
