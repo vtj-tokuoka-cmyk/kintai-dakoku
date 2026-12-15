@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>勤怠打刻 管理画面の使い方（管理者用）</title>
+<style>
+  @page { size: A4; margin: 11mm 13mm; }
+  :root { --ink: #3d4a53; --ink2: #626f78; --mist: #8a959c; --line: #e2e6e9; --paper: #f6f7f9; --biscuit: #d9cdbd; --mark: #d4502f; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: "Segoe UI", "Yu Gothic UI", "Yu Gothic", "Meiryo", sans-serif;
+    color: var(--ink); font-size: 9.8pt; line-height: 1.65; background: #fff;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  main { max-width: 186mm; margin: 0 auto; padding: 8mm 0; }
+  @media print { main { padding: 0; } }
+  .page { break-after: page; }
+  .page:last-child { break-after: auto; }
+  p { margin: 0; }
+  .head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid var(--ink); padding-bottom: 6px; }
+  .head h1 { margin: 0; font-size: 19pt; letter-spacing: .06em; }
+  .head .ver { font-size: 8.5pt; color: var(--mist); text-align: right; }
+  .sec { margin-top: 6mm; }
+  .sec h2 { display: flex; align-items: center; gap: 3mm; margin: 0 0 3mm; padding-bottom: 1.5mm; border-bottom: 1px solid var(--line); font-size: 12.5pt; }
+  .sec h2 .no { flex: none; width: 7mm; height: 7mm; border-radius: 50%; background: var(--ink); color: #fff; font-size: 10pt; display: inline-flex; align-items: center; justify-content: center; }
+  h3 { font-size: 10.5pt; margin: 4mm 0 2mm; }
+  figure { margin: 0 0 2.5mm; break-inside: avoid; }
+  .scr { overflow: hidden; border: 1px solid #cfd5da; border-radius: 8px; }
+  .scr img { width: 100%; display: block; }
+  .steps { list-style: none; margin: 0; padding: 0; break-inside: avoid; }
+  .steps li { display: grid; grid-template-columns: 7mm 1fr; margin: 0 0 1.6mm; }
+  .n { width: 5.2mm; height: 5.2mm; border-radius: 50%; background: var(--mark); color: #fff; font: 700 8.5pt/5.2mm "Segoe UI", Arial, sans-serif; text-align: center; margin-top: .6mm; }
+  .note { background: var(--paper); border-radius: 8px; padding: 2.5mm 4mm; margin-top: 2.5mm; font-size: 9.2pt; break-inside: avoid; }
+  .note ul { margin: 0; padding-left: 4.5mm; }
+  .note li + li { margin-top: .8mm; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; align-items: start; }
+  table.t { width: 100%; border-collapse: collapse; font-size: 9pt; }
+  table.t th, table.t td { border-bottom: 1px solid var(--line); padding: 1.6mm 2mm; text-align: left; vertical-align: top; }
+  table.t thead th { color: var(--ink2); border-bottom: 1.5px solid var(--ink); font-weight: 600; }
+  table.t tr { break-inside: avoid; }
+  table.t td:first-child { white-space: nowrap; font-weight: 600; }
+  .url { font-family: "Segoe UI", Arial, sans-serif; font-weight: 600; word-break: break-all; }
+  .foot { margin-top: 5mm; font-size: 8.5pt; color: var(--mist); border-top: 1px solid var(--line); padding-top: 2mm; }
+</style>
+</head>
+<body>
+<main>
+
+<section class="page">
+  <div class="head">
+    <h1>勤怠打刻 管理画面の使い方</h1>
+    <div class="ver">管理者用<br>2026年12月</div>
+  </div>
+
+  <div class="sec">
+    <h2><span class="no">1</span>はじめに</h2>
+    <table class="t">
+      <tbody>
+        <tr><td>打刻画面（社員用）</td><td><span class="url">https://vtj-tokuoka-cmyk.github.io/kintai-dakoku/</span></td></tr>
+        <tr><td>管理画面</td><td><span class="url">https://vtj-tokuoka-cmyk.github.io/kintai-dakoku/admin.html</span></td></tr>
+        <tr><td>入り方</td><td>管理画面のURLから入る／打刻画面に管理者のIDで入ると管理画面に移る</td></tr>
+        <tr><td>入れる人</td><td>設定「管理者の社員ID」に入っている人（K で始まる管理専用ID／管理者にした社員）</td></tr>
+        <tr><td>ログインの長さ</td><td>8時間（過ぎたら入り直し）</td></tr>
+        <tr><td>最初のログイン</td><td>暗証番号 1111 で入ると自分の数字4桁への変更画面が出る（変えるまで閉じられない）</td></tr>
+      </tbody>
+    </table>
+    <div class="two" style="margin-top:4mm">
+      <figure><div class="scr"><img src="img/a-login.png" alt=""></div></figure>
+      <div class="note" style="margin-top:0">
+        <p style="font-weight:600;margin-bottom:1mm">画面の4つのタブ</p>
+        <ul>
+          <li><b>月次集計</b>：社員ごとの出勤日数・実働・残業・打刻漏れ／日別の明細と修正</li>
+          <li><b>要対応</b>：社員からの修正の依頼と打刻漏れ（件数がタブに出る）</li>
+          <li><b>社員</b>：追加・編集・退職・暗証番号を1111に戻す</li>
+          <li><b>設定</b>：勤務時間の計算・管理者・リンク</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2><span class="no">2</span>月次集計</h2>
+    <figure><div class="scr"><img src="img/a-month.png" alt=""></div></figure>
+    <ol class="steps">
+      <li><span class="n">1</span><div>月を切り替える（‹ › または月を選ぶ）</div></li>
+      <li><span class="n">2</span><div>CSVで保存する（集計CSV＝社員ごとの合計／明細CSV＝1件ずつ・元の時刻と修正者つき）</div></li>
+    </ol>
+    <div class="note">
+      <ul>
+        <li>残業合計は 10時間・20時間・30時間を超えると色が変わる</li>
+        <li>取消にした記録は集計に入らない／K で始まる管理専用IDは打刻がなければ出ない</li>
+        <li>計算（設定で変更可）：始業前の出勤は始業 9:00 から数える／拘束が6時間を超えたら休憩60分を引く／実働が8時間を超えた分が残業（1回の勤務ごと）／朝5時より前の打刻は前の日の勤務</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="sec" style="margin-top:0">
+    <h2><span class="no">3</span>日別の明細・修正・手入力</h2>
+    <figure style="width:150mm"><div class="scr" style="aspect-ratio:940/920"><img src="img/a-detail.png" alt=""></div></figure>
+    <ol class="steps">
+      <li><span class="n">1</span><div>月次集計で社員の行をクリックすると、下に日別の明細が出る</div></li>
+      <li><span class="n">2</span><div>「記録を手入力」：記録のない日を足す（出勤・退勤・理由が必要）</div></li>
+      <li><span class="n">3</span><div>「修正」：時刻を直す・記録を取消にする（次のページ）</div></li>
+    </ol>
+    <div class="note">
+      <ul>
+        <li>状態：完了／勤務中／退勤漏れ／出勤漏れ／修正済（管理者が直した）／手入力／取消</li>
+        <li>直した記録には「元 08:51〜--:--」のように元の時刻が残り、備考に理由と修正者が入る</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="sec" style="margin-top:0">
+    <h2><span class="no">4</span>要対応（修正の依頼・打刻漏れ）</h2>
+    <figure><div class="scr"><img src="img/a-todo.png" alt=""></div></figure>
+    <ol class="steps">
+      <li><span class="n">1</span><div>タブの数字＝未対応の依頼＋打刻漏れの件数</div></li>
+      <li><span class="n">2</span><div>社員からの依頼：「承認」で依頼どおりに記録を直す／「却下」は理由を入れる（本人の画面に出る）</div></li>
+      <li><span class="n">3</span><div>打刻漏れ（退勤漏れ・出勤漏れ・前日から勤務中のまま）：本人に確認して「修正」</div></li>
+    </ol>
+    <h3>修正の画面</h3>
+    <figure style="width:150mm"><div class="scr"><img src="img/a-fix.png" alt=""></div></figure>
+    <ol class="steps">
+      <li><span class="n">1</span><div>正しい出勤・退勤を入れる（退勤を空にすると勤務中のまま）</div></li>
+      <li><span class="n">2</span><div>理由を入れる（必須・記録に残る）</div></li>
+      <li><span class="n">3</span><div>「保存」で実働と残業を計算し直す</div></li>
+      <li><span class="n">4</span><div>「この記録を取消」：二重の打刻などを集計から外す（理由が必要・行は消えずに残る）</div></li>
+    </ol>
+    <div class="note">
+      <ul>
+        <li>依頼の「今の記録」が「記録が見つかりません」のときは、元の記録が取消されている → 却下して、必要なら手入力</li>
+        <li>社員が自分で依頼を取り下げたものは一覧から消える</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="sec" style="margin-top:0">
+    <h2><span class="no">5</span>社員</h2>
+    <figure><div class="scr"><img src="img/a-emp.png" alt=""></div></figure>
+    <ol class="steps">
+      <li><span class="n">1</span><div>「社員を追加」：氏名などを入れて保存 → 社員ID（E◯◯）と暗証番号 1111 の案内が出る（印刷できる）</div></li>
+      <li><span class="n">2</span><div>行をクリックすると編集（次の画面）</div></li>
+    </ol>
+    <div class="two" style="margin-top:3mm">
+      <div>
+        <figure><div class="scr" style="aspect-ratio:940/700"><img src="img/a-emp-edit.png" alt=""></div></figure>
+        <ol class="steps">
+          <li><span class="n">1</span><div>状態：退職にするとログインできなくなる（記録は残る・一覧は「退職者も表示」で出る）</div></li>
+          <li><span class="n">2</span><div>管理者：チェックすると管理画面に入れる</div></li>
+          <li><span class="n">3</span><div>暗証番号を1111に戻す：忘れた・ロックされたとき（ロックも解ける・ログイン中のスマホは切れる）</div></li>
+        </ol>
+      </div>
+      <div>
+        <figure><div class="scr" style="aspect-ratio:940/560"><img src="img/a-pin-slip.png" alt=""></div></figure>
+        <div class="note" style="margin-top:0">
+          <ul>
+            <li>社員に渡すもの：打刻画面のURL・社員ID・最初の暗証番号 1111</li>
+            <li>本人が最初のログインで自分の4桁に変える（変えるまで打刻できない）</li>
+            <li>暗証番号は暗号にして保存するので管理者にも見えない</li>
+            <li>社員IDは使い回さない（退職者の番号も飛ばす）</li>
+            <li>ここで追加すると社員IDは E◯◯ になる／K で始まる管理専用IDを増やすときはシステム担当に依頼</li>
+            <li>自分を退職にする・管理者から外すことはできない</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="sec" style="margin-top:0">
+    <h2><span class="no">6</span>設定</h2>
+    <figure style="width:140mm"><div class="scr"><img src="img/a-set.png" alt=""></div></figure>
+    <ol class="steps">
+      <li><span class="n">1</span><div>勤務時間の計算：保存のあとの打刻から使われる（前の記録は修正したときに計算し直す）</div></li>
+      <li><span class="n">2</span><div>管理者の社員ID：カンマ区切り（例 K01,K02,E05）／登録されている社員IDだけ入れられる</div></li>
+      <li><span class="n">3</span><div>自分の暗証番号を変える</div></li>
+      <li><span class="n">4</span><div>リンク：打刻画面（社員に配るURL）・管理画面・スプレッドシート・Apps Script・GitHub</div></li>
+    </ol>
+  </div>
+
+  <div class="sec">
+    <h2><span class="no">7</span>運用のメモ</h2>
+    <table class="t">
+      <tbody>
+        <tr><td>ふだん</td><td>要対応のタブに数字が出ていたら確認する</td></tr>
+        <tr><td>月末</td><td>月次集計で打刻漏れが0か確認 → 集計CSV・明細CSVを保存</td></tr>
+        <tr><td>打刻の時刻</td><td>サーバーの時計で記録（スマホの時計を変えても変わらない）</td></tr>
+        <tr><td>スプレッドシート</td><td>記録の置き場所（社員・打刻記録・修正依頼・設定・操作ログ）／直接書き換えずに管理画面で操作する／すべての操作は「操作ログ」に残る</td></tr>
+        <tr><td>デモ</td><td>E00（デモ用）で見せる／打刻すると集計に入るので、終わったら記録を取消</td></tr>
+      </tbody>
+    </table>
+    <div class="foot">画面の名前と時刻は見本です</div>
+  </div>
+</section>
+
+</main>
+</body>
+</html>

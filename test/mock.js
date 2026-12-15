@@ -221,4 +221,12 @@
     emp.getRange(2, 9).setValue(pinHash_('K01', '246810'));
     emp.appendRow(['E01', 'NGUYEN VAN AN', 'NGUYEN VAN AN', '本社', '在籍', '', '2026-12-01', '', pinHash_('E01', '135790'), 0, '']);
   }
+
+  // 使い方ガイドの画面撮影用（/mock/xxx.html?shot=名前）：guide/shots.js がデモデータを入れて、その画面の状態にする
+  if (/[?&]shot=/.test(location.search)) {
+    var sx = new XMLHttpRequest();
+    sx.open('GET', '/guide/shots.js?' + Date.now(), false);
+    sx.send();
+    (0, eval)(sx.responseText);
+  }
 })();
