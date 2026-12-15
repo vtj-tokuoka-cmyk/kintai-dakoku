@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>勤怠打刻の使い方（社員用）/ Hướng dẫn chấm công</title>
+<style>
+  @page { size: A4; margin: 11mm 13mm; }
+  :root { --ink: #3d4a53; --ink2: #626f78; --mist: #8a959c; --line: #e2e6e9; --paper: #f6f7f9; --biscuit: #d9cdbd; --mark: #d4502f; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: "Segoe UI", "Yu Gothic UI", "Yu Gothic", "Meiryo", sans-serif;
+    color: var(--ink); font-size: 10pt; line-height: 1.5; background: #fff;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  main { max-width: 186mm; margin: 0 auto; padding: 8mm 0; }
+  @media print { main { padding: 0; } }
+  .page { break-after: page; }
+  .page:last-child { break-after: auto; }
+  ruby rt { font-size: .52em; letter-spacing: 0; color: var(--ink2); }
+  .jp { margin: 0; line-height: 2.05; }
+  .vn { margin: 0; color: var(--ink2); line-height: 1.45; }
+  .jp + .vn { margin-top: 1px; }
+
+  /* 表紙の見出し */
+  .head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid var(--ink); padding-bottom: 6px; }
+  .head h1 { margin: 0; font-size: 21pt; letter-spacing: .08em; line-height: 1.6; }
+  .head h1 rt { font-size: .4em; }
+  .head .sub { font-size: 12pt; color: var(--ink2); }
+  .head .ver { font-size: 8.5pt; color: var(--mist); text-align: right; }
+
+  .intro { display: grid; grid-template-columns: 1.3fr 1fr; gap: 0 8mm; background: var(--paper); border-radius: 10px; padding: 4mm 5mm; margin-top: 4mm; }
+  .intro dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 2mm 4mm; align-items: baseline; }
+  .intro dt { font-weight: 600; white-space: nowrap; }
+  .intro dd { margin: 0; }
+  .url { font-family: "Segoe UI", Arial, sans-serif; font-weight: 600; font-size: 11pt; word-break: break-all; color: var(--ink); }
+  .big { font-family: "Segoe UI", Arial, sans-serif; font-size: 15pt; font-weight: 700; letter-spacing: .12em; }
+  .tip { border-left: 3px solid var(--biscuit); padding-left: 4mm; font-size: 9pt; }
+  .tip .t { font-weight: 600; }
+
+  /* 章 */
+  .sec { margin-top: 5mm; }
+  .sec h2 { display: flex; align-items: baseline; gap: 3mm; margin: 0 0 2.5mm; padding-bottom: 1.5mm; border-bottom: 1px solid var(--line); font-size: 13pt; }
+  .sec h2 .no { flex: none; width: 7.5mm; height: 7.5mm; border-radius: 50%; background: var(--ink); color: #fff; font-size: 10.5pt; display: inline-flex; align-items: center; justify-content: center; transform: translateY(-1px); }
+  .sec h2 .vn { font-size: 10pt; font-weight: 400; }
+  .sec h2 .jp { line-height: 1.8; }
+
+  /* 画面の画像 */
+  .figs { display: flex; gap: 5mm; align-items: flex-start; }
+  figure { margin: 0; break-inside: avoid; }
+  .scr { overflow: hidden; border: 1px solid #cfd5da; border-radius: 12px; background: #fafafc; }
+  .scr img { width: 100%; display: block; }
+  figcaption { font-size: 8.5pt; color: var(--ink2); text-align: center; margin-top: 1.5mm; line-height: 1.4; }
+  figcaption .jp { line-height: 1.8; }
+
+  /* 手順 */
+  .steps { list-style: none; margin: 0; padding: 0; break-inside: avoid; }
+  .steps li { display: grid; grid-template-columns: 7mm 1fr; gap: 0 2mm; margin: 0 0 2.2mm; }
+  .n { width: 5.6mm; height: 5.6mm; border-radius: 50%; background: var(--mark); color: #fff; font: 700 9pt/5.6mm "Segoe UI", Arial, sans-serif; text-align: center; margin-top: 1.6mm; }
+  .side { display: grid; gap: 6mm; align-items: start; }
+  .sub-h { font-weight: 600; margin: 0 0 1.5mm; font-size: 10.5pt; }
+  .note { background: var(--paper); border-radius: 8px; padding: 2.5mm 4mm; margin-top: 2mm; font-size: 9.2pt; break-inside: avoid; }
+  .note p + p { margin-top: 1.5mm; }
+  .note .jp { line-height: 1.95; }
+
+  /* こまったとき */
+  table.qa { width: 100%; border-collapse: collapse; font-size: 9.4pt; }
+  table.qa th, table.qa td { border-bottom: 1px solid var(--line); padding: 2.2mm 2.5mm; vertical-align: top; text-align: left; }
+  table.qa thead th { font-size: 9pt; color: var(--ink2); font-weight: 600; border-bottom: 1.5px solid var(--ink); }
+  table.qa tr { break-inside: avoid; }
+  table.qa td:first-child { width: 38%; font-weight: 600; }
+  table.qa .jp { line-height: 1.95; }
+  .foot { margin-top: 6mm; font-size: 8.5pt; color: var(--mist); border-top: 1px solid var(--line); padding-top: 2mm; }
+</style>
+</head>
+<body>
+<main id="doc">
+
+<!-- 1ページ目：はじめに・ログイン・暗証番号 -->
+<section class="page">
+  <div class="head">
+    <div>
+      <h1>{勤怠|きんたい}{打刻|だこく}の{使|つか}い{方|かた}</h1>
+      <div class="sub">Hướng dẫn chấm công trên điện thoại</div>
+    </div>
+    <div class="ver">{社員用|しゃいんよう} / Dành cho nhân viên<br>2026年12月</div>
+  </div>
+
+  <div class="intro">
+    <dl>
+      <dt><p class="jp">ページ</p><p class="vn">Trang web</p></dt>
+      <dd><span class="url">https://vtj-tokuoka-cmyk.github.io/kintai-dakoku/</span></dd>
+      <dt><p class="jp">{社員|しゃいん}ID</p><p class="vn">Mã nhân viên</p></dt>
+      <dd><p class="jp">{管理者|かんりしゃ}から もらいます（{例|れい} E01）</p><p class="vn">Quản lý sẽ đưa cho bạn (ví dụ E01)</p></dd>
+      <dt><p class="jp">{最初|さいしょ}の{暗証番号|あんしょうばんごう}</p><p class="vn">Mã PIN ban đầu</p></dt>
+      <dd><span class="big">1111</span></dd>
+    </dl>
+    <div class="tip">
+      <p class="jp t">ホーム{画面|がめん}に{追加|ついか}すると{便利|べんり}です</p>
+      <p class="vn t">Nên thêm vào màn hình chính để mở nhanh</p>
+      <p class="jp" style="margin-top:1mm">iPhone（Safari）：{共有|きょうゆう}ボタン →「ホーム{画面|がめん}に{追加|ついか}」</p>
+      <p class="vn">iPhone (Safari): nút Chia sẻ → "Thêm vào MH chính"</p>
+      <p class="jp" style="margin-top:1mm">Android（Chrome）：︙ →「ホーム{画面|がめん}に{追加|ついか}」</p>
+      <p class="vn">Android (Chrome): ︙ → "Thêm vào màn hình chính"</p>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2><span class="no">1</span><span><span class="jp">ログインと{暗証番号|あんしょうばんごう}の{変更|へんこう}</span> <span class="vn">Đăng nhập và đổi mã PIN</span></span></h2>
+    <div class="side" style="grid-template-columns: 44mm 1fr">
+      <figure>
+        <div class="scr" style="aspect-ratio:375/560"><img src="img/login.png" alt=""></div>
+      </figure>
+      <div>
+        <ol class="steps">
+          <li><span class="n">1</span><div><p class="jp">{社員|しゃいん}IDを{入|い}れます（「1」だけでも OK）</p><p class="vn">Nhập mã nhân viên (chỉ nhập "1" cũng được)</p></div></li>
+          <li><span class="n">2</span><div><p class="jp">{暗証番号|あんしょうばんごう}を{入|い}れます</p><p class="vn">Nhập mã PIN</p></div></li>
+          <li><span class="n">3</span><div><p class="jp">「ログイン」を{押|お}します</p><p class="vn">Bấm "Đăng nhập"</p></div></li>
+        </ol>
+        <div class="note">
+          <p class="jp">1{回|かい}ログインすると 30{日間|にちかん}ログインしたままです（{使|つか}っていれば のびます）</p>
+          <p class="vn">Đăng nhập 1 lần sẽ giữ trong 30 ngày (tự gia hạn khi bạn dùng)</p>
+        </div>
+      </div>
+    </div>
+    <div class="side" style="grid-template-columns: 44mm 1fr; margin-top: 5mm">
+      <figure>
+        <div class="scr" style="aspect-ratio:375/560"><img src="img/pin.png" alt=""></div>
+      </figure>
+      <div>
+        <p class="sub-h jp">はじめてのときは{暗証番号|あんしょうばんごう}を{変|か}えます</p>
+        <p class="vn" style="margin:-1mm 0 2mm">Lần đầu đăng nhập phải đổi mã PIN</p>
+        <ol class="steps">
+          <li><span class="n">1</span><div><p class="jp">{新|あたら}しい 4けたの{数字|すうじ}を{入|い}れます</p><p class="vn">Nhập mã PIN mới 4 số</p></div></li>
+          <li><span class="n">2</span><div><p class="jp">もう{一度|いちど}{同|おな}じ{数字|すうじ}を{入|い}れます</p><p class="vn">Nhập lại 4 số đó</p></div></li>
+          <li><span class="n">3</span><div><p class="jp">「{変更|へんこう}する」を{押|お}します</p><p class="vn">Bấm "Đổi mã PIN"</p></div></li>
+        </ol>
+        <div class="note">
+          <p class="jp">1111は{使|つか}えません／{変|か}えるまで{打刻|だこく}できません</p>
+          <p class="vn">Không dùng được 1111／Chưa đổi thì chưa chấm công được</p>
+          <p class="jp">{暗証番号|あんしょうばんごう}は{人|ひと}に{教|おし}えないでください</p>
+          <p class="vn">Không cho người khác biết mã PIN</p>
+        </div>
+      </div>
+    </div>
+  </div></section>
+
+<!-- 2ページ目：出勤・退勤 -->
+<section class="page">
+  <div class="sec" style="margin-top:0">
+    <h2><span class="no">2</span><span><span class="jp">{出勤|しゅっきん}</span> <span class="vn">Vào làm</span></span></h2>
+    <div class="side" style="grid-template-columns: 44mm 44mm 1fr">
+      <figure>
+        <div class="scr" style="aspect-ratio:375/640"><img src="img/main-before.png" alt=""></div>
+      </figure>
+      <figure>
+        <div class="scr" style="aspect-ratio:375/640"><img src="img/main-in.png" alt=""></div>
+      </figure>
+      <div>
+        <ol class="steps">
+          <li><span class="n">1</span><div><p class="jp">{会社|かいしゃ}に{着|つ}いたら「{出勤|しゅっきん}」を{押|お}します</p><p class="vn">Khi đến công ty, bấm "VÀO LÀM"</p></div></li>
+          <li><span class="n">2</span><div><p class="jp">「{出勤|しゅっきん} 08:52」と{出|で}たら OKです</p><p class="vn">Hiện "Đã vào làm lúc 08:52" là xong</p></div></li>
+        </ol>
+        <div class="note">
+          <p class="jp">{上|うえ}に「{勤務中|きんむちゅう}」と{出|で}ます</p>
+          <p class="vn">Phía trên sẽ hiện "Đang làm việc"</p>
+          <p class="jp">2{回|かい}{押|お}しても 1つだけです（「{出勤済|しゅっきんず}みです」と{出|で}ます）</p>
+          <p class="vn">Bấm 2 lần cũng chỉ ghi 1 lần (hiện "Đã chấm vào làm")</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2><span class="no">3</span><span><span class="jp">{退勤|たいきん}</span> <span class="vn">Tan làm</span></span></h2>
+    <div class="figs">
+      <figure style="width:52mm"><div class="scr" style="aspect-ratio:375/812"><img src="img/out-before.png" alt=""></div></figure>
+      <figure style="width:52mm"><div class="scr" style="aspect-ratio:375/812"><img src="img/out-confirm.png" alt=""></div></figure>
+      <figure style="width:52mm"><div class="scr" style="aspect-ratio:375/812"><img src="img/main-out.png" alt=""></div></figure>
+    </div>
+    <ol class="steps" style="margin-top:3mm">
+      <li><span class="n">1</span><div><p class="jp">{仕事|しごと}が{終|お}わったら「{退勤|たいきん}」を{押|お}します</p><p class="vn">Khi xong việc, bấm "TAN LÀM"</p></div></li>
+      <li><span class="n">2</span><div><p class="jp">{確認|かくにん}が{出|で}ます／「{退勤|たいきん}する」を{押|お}します</p><p class="vn">Hiện bảng xác nhận／bấm "Tan làm"</p></div></li>
+      <li><span class="n">3</span><div><p class="jp">「{退勤|たいきん} 18:04」と{出|で}たら OKです／{働|はたら}いた{時間|じかん}（{実働|じつどう}）も{出|で}ます</p><p class="vn">Hiện "Đã tan làm lúc 18:04" là xong／cũng hiện số giờ làm thực tế</p></div></li>
+    </ol>
+  </div>
+</section>
+
+<!-- 3ページ目：月の記録・修正の依頼 -->
+<section class="page">
+  <div class="sec" style="margin-top:0">
+    <h2><span class="no">4</span><span><span class="jp">{月|つき}の{記録|きろく}を{見|み}る</span> <span class="vn">Xem bảng chấm công tháng</span></span></h2>
+    <div class="side" style="grid-template-columns: 44mm 44mm 1fr">
+      <figure>
+        <div class="scr" style="aspect-ratio:375/640"><img src="img/month-btn.png" alt=""></div>
+      </figure>
+      <figure>
+        <div class="scr" style="aspect-ratio:375/640"><img src="img/month.png" alt=""></div>
+      </figure>
+      <div>
+        <ol class="steps">
+          <li><span class="n">1</span><div><p class="jp">「{月|つき}の{記録|きろく}・{修正|しゅうせい}の{依頼|いらい}」を{押|お}します</p><p class="vn">Bấm "Bảng chấm công tháng・Yêu cầu sửa"</p></div></li>
+          <li><span class="n">2</span><div><p class="jp">この{月|つき}の{出勤日数|しゅっきんにっすう}・{実働|じつどう}・{残業|ざんぎょう}・{打刻漏|だこくも}れが{出|で}ます</p><p class="vn">Hiện số ngày làm, giờ làm, tăng ca, số lần quên chấm của tháng</p></div></li>
+          <li><span class="n">3</span><div><p class="jp">「‹」で{前|まえ}の{月|つき}を{見|み}られます</p><p class="vn">Bấm "‹" để xem tháng trước</p></div></li>
+        </ol>
+        <div class="note">
+          <p class="jp">{押|お}し{忘|わす}れた{日|ひ}は「{退勤漏|たいきんも}れ」「{出勤漏|しゅっきんも}れ」と{赤|あか}い{字|じ}で{出|で}ます</p>
+          <p class="vn">Ngày quên chấm sẽ hiện chữ đỏ "quên chấm tan làm" hoặc "quên chấm vào"</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2><span class="no">5</span><span><span class="jp">{押|お}し{忘|わす}れ・まちがい → {修正|しゅうせい}の{依頼|いらい}</span> <span class="vn">Quên chấm, chấm sai → Gửi yêu cầu sửa</span></span></h2>
+    <div class="figs">
+      <figure style="width:44mm"><div class="scr" style="aspect-ratio:375/812"><img src="img/month-tap.png" alt=""></div></figure>
+      <figure style="width:44mm"><div class="scr" style="aspect-ratio:375/812"><img src="img/req-form.png" alt=""></div></figure>
+      <figure style="width:44mm"><div class="scr" style="aspect-ratio:375/812"><img src="img/month-wait.png" alt=""></div></figure>
+    </div>
+    <ol class="steps" style="margin-top:3mm">
+      <li><span class="n">1</span><div><p class="jp">{直|なお}したい{日|ひ}をタップします</p><p class="vn">Chạm vào ngày cần sửa</p></div></li>
+      <li><span class="n">2</span><div><p class="jp">{正|ただ}しい{出勤|しゅっきん}・{退勤|たいきん}の{時間|じかん}と{理由|りゆう}を{入|い}れます</p><p class="vn">Nhập giờ vào, giờ tan làm đúng và lý do</p></div></li>
+      <li><span class="n">3</span><div><p class="jp">「{依頼|いらい}する」を{押|お}します</p><p class="vn">Bấm "Gửi"</p></div></li>
+      <li><span class="n">4</span><div><p class="jp">「{依頼中|いらいちゅう}」と{出|で}ます／{管理者|かんりしゃ}が{見|み}ると「{承認|しょうにん}」か「{却下|きゃっか}」に{変|か}わります</p><p class="vn">Hiện "Đang chờ"／khi quản lý xem xong sẽ đổi thành "Đã duyệt" hoặc "Từ chối"</p></div></li>
+    </ol>
+  </div>
+</section>
+
+<!-- 4ページ目：依頼の決まり・こまったとき -->
+<section class="page">
+  <div class="note" style="margin-top:0;padding:3mm 5mm">
+    <p class="sub-h jp" style="margin-bottom:0">{修正|しゅうせい}の{依頼|いらい}について</p>
+    <p class="vn" style="margin-bottom:1.5mm">Về yêu cầu sửa</p>
+    <p class="jp">「{承認|しょうにん}」になると{記録|きろく}が{直|なお}ります／「{却下|きゃっか}」のときは{理由|りゆう}が{出|で}ます</p>
+    <p class="vn">Khi "Đã duyệt", dữ liệu được sửa／khi "Từ chối" sẽ hiện lý do</p>
+    <p class="jp">{依頼|いらい}をやめたいときは その{日|ひ}をもう{一度|いちど}タップして「{取|と}り{下|さ}げる」を{押|お}します</p>
+    <p class="vn">Muốn hủy yêu cầu: chạm lại vào ngày đó, bấm "Hủy"</p>
+    <p class="jp">{記録|きろく}がない{日|ひ}（{出勤|しゅっきん}も{退勤|たいきん}も{押|お}し{忘|わす}れた{日|ひ}）も{依頼|いらい}できます</p>
+    <p class="vn">Ngày không có dữ liệu (quên cả vào và tan làm) cũng gửi yêu cầu được</p>
+    <p class="jp">まだ{勤務中|きんむちゅう}なら{退勤|たいきん}は{空|あ}けたままでいいです</p>
+    <p class="vn">Nếu đang làm việc, có thể để trống giờ tan làm</p>
+    <p class="jp">これからの{日|ひ}は{依頼|いらい}できません／2か{月|げつ}より{前|まえ}の{日|ひ}は{管理者|かんりしゃ}に{直接|ちょくせつ}{言|い}ってください</p>
+    <p class="vn">Không gửi được cho ngày tương lai／ngày quá 2 tháng hãy báo trực tiếp cho quản lý</p>
+  </div>
+
+  <div class="sec">
+    <h2><span class="no">6</span><span><span class="jp">こまったとき</span> <span class="vn">Khi gặp khó khăn</span></span></h2>
+    <table class="qa">
+      <thead><tr><th>こんなとき / Khi</th><th>こうしてください / Hãy làm thế này</th></tr></thead>
+      <tbody>
+        <tr><td><p class="jp">{暗証番号|あんしょうばんごう}を{忘|わす}れた</p><p class="vn">Quên mã PIN</p></td>
+          <td><p class="jp">{管理者|かんりしゃ}に{言|い}ってください／1111に{戻|もど}してもらえます</p><p class="vn">Báo quản lý／quản lý sẽ đặt lại về 1111</p></td></tr>
+        <tr><td><p class="jp">「しばらくログインできません」と{出|で}た</p><p class="vn">Hiện "tạm thời không thể đăng nhập"</p></td>
+          <td><p class="jp">5{回|かい}まちがえると 15{分|ふん}ログインできません／15{分|ふん}{待|ま}つか{管理者|かんりしゃ}に{言|い}ってください</p><p class="vn">Nhập sai 5 lần sẽ bị khóa 15 phút／đợi 15 phút hoặc báo quản lý</p></td></tr>
+        <tr><td><p class="jp">{退勤|たいきん}を{押|お}し{忘|わす}れた</p><p class="vn">Quên chấm tan làm</p></td>
+          <td><p class="jp">{次|つぎ}の{日|ひ}は ふつうに「{出勤|しゅっきん}」を{押|お}して OK／{前|まえ}の{日|ひ}は「{退勤漏|たいきんも}れ」になる → {修正|しゅうせい}の{依頼|いらい}をしてください</p><p class="vn">Hôm sau cứ bấm "VÀO LÀM" bình thường／ngày hôm trước thành "quên chấm tan làm" → gửi yêu cầu sửa</p></td></tr>
+        <tr><td><p class="jp">{出勤|しゅっきん}を{押|お}し{忘|わす}れた</p><p class="vn">Quên chấm vào làm</p></td>
+          <td><p class="jp">そのまま「{退勤|たいきん}」を{押|お}して OK／「{出勤漏|しゅっきんも}れ」になる → {修正|しゅうせい}の{依頼|いらい}をしてください</p><p class="vn">Cứ bấm "TAN LÀM"／sẽ thành "quên chấm vào" → gửi yêu cầu sửa</p></td></tr>
+        <tr><td><p class="jp">「{通信|つうしん}できません」と{出|で}た</p><p class="vn">Hiện "Không kết nối được"</p></td>
+          <td><p class="jp">Wi-Fi・モバイルデータを{確認|かくにん}して もう{一度|いちど}{押|お}してください</p><p class="vn">Kiểm tra Wi-Fi, dữ liệu di động rồi bấm lại</p></td></tr>
+        <tr><td><p class="jp">スマホを{変|か}えた</p><p class="vn">Đổi điện thoại</p></td>
+          <td><p class="jp">{新|あたら}しいスマホで もう{一度|いちど}ログインしてください</p><p class="vn">Đăng nhập lại trên điện thoại mới</p></td></tr>
+        <tr><td><p class="jp">{人|ひと}のスマホで{打刻|だこく}した</p><p class="vn">Chấm công bằng điện thoại của người khác</p></td>
+          <td><p class="jp">{打刻|だこく}のあと {右上|みぎうえ}の「ログアウト」を{押|お}してください</p><p class="vn">Sau khi chấm, bấm "Đăng xuất" ở góc trên bên phải</p></td></tr>
+        <tr><td><p class="jp">「{利用停止中|りようていしちゅう}です」と{出|で}た</p><p class="vn">Hiện "đã bị ngừng sử dụng"</p></td>
+          <td><p class="jp">{管理者|かんりしゃ}に{言|い}ってください</p><p class="vn">Báo quản lý</p></td></tr>
+      </tbody>
+    </table>
+    <div class="foot">{画面|がめん}の{名前|なまえ}と{時間|じかん}は{見本|みほん}です / Tên và giờ trong ảnh chỉ là ví dụ</div>
+  </div>
+</section>
+
+</main>
+<script>
+  // {漢字|かんじ} → ふりがな
+  var doc = document.getElementById('doc');
+  doc.innerHTML = doc.innerHTML.replace(/\{([^|{}]+)\|([^{}]+)\}/g, '<ruby>$1<rt>$2</rt></ruby>');
+</script>
+</body>
+</html>
