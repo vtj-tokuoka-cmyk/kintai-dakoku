@@ -64,23 +64,25 @@
 <body>
 
 <div id="login" class="panel">
-  <h2 style="margin:0 0 4px;font-size:18px">勤怠打刻 管理画面</h2>
-  <div class="muted">設定シートの「管理者の社員ID」に入っている人が入れます</div>
+  <h2 style="margin:0 0 4px;font-size:18px" data-vi="Chấm công – Trang quản lý">勤怠打刻 管理画面</h2>
+  <div class="muted" data-vi="Chỉ người có trong &quot;Mã NV quản lý&quot; ở Cài đặt mới vào được">設定シートの「管理者の社員ID」に入っている人が入れます</div>
+  <div style="margin-top:10px"><button class="link langBtn"></button></div>
   <div id="gbtn"></div>
   <div class="err" id="lgErr"></div>
 </div>
 
 <header id="hdr" style="display:none">
-  <div class="title">勤怠打刻 管理</div>
+  <div class="title" data-vi="Chấm công – Quản lý">勤怠打刻 管理</div>
   <nav>
-    <button data-tab="month" class="on">月次集計</button>
-    <button data-tab="todo">要対応<span class="badge" id="todoCount" style="display:none"></span></button>
-    <button data-tab="emp">社員</button>
-    <button data-tab="set">設定</button>
+    <button data-tab="month" class="on" data-vi="Tổng hợp tháng">月次集計</button>
+    <button data-tab="todo"><span data-vi="Cần xử lý">要対応</span><span class="badge" id="todoCount" style="display:none"></span></button>
+    <button data-tab="emp" data-vi="Nhân viên">社員</button>
+    <button data-tab="set" data-vi="Cài đặt">設定</button>
   </nav>
-  <a id="toPunch" href="./" style="display:none;font-size:13px;color:inherit;margin-right:10px">打刻画面へ</a>
+  <a id="toPunch" href="./" style="display:none;font-size:13px;color:inherit;margin-right:10px" data-vi="Màn hình chấm công">打刻画面へ</a>
   <span id="who"></span>
-  <button id="logout">ログアウト</button>
+  <button class="link langBtn"></button>
+  <button id="logout" data-vi="Đăng xuất">ログアウト</button>
 </header>
 
 <main id="main" style="display:none">
@@ -88,22 +90,22 @@
   <section data-pane="month">
     <div class="panel">
       <div class="bar">
-        <button id="mPrev" title="前の月">‹</button>
+        <button id="mPrev" title="前の月" data-vi-title="Tháng trước">‹</button>
         <input type="month" id="mMonth">
-        <button id="mNext" title="次の月">›</button>
-        <button id="mReload">再読み込み</button>
+        <button id="mNext" title="次の月" data-vi-title="Tháng sau">›</button>
+        <button id="mReload" data-vi="Tải lại">再読み込み</button>
         <span class="sp"></span>
-        <button id="csvSum">集計CSV</button>
-        <button id="csvRec">明細CSV</button>
+        <button id="csvSum" data-vi="CSV tổng hợp">集計CSV</button>
+        <button id="csvRec" data-vi="CSV chi tiết">明細CSV</button>
       </div>
       <div class="scroll"><table id="sumTbl"></table></div>
-      <div class="muted" style="margin-top:8px">残業の色：10時間超・20時間超・30時間超。行をクリックすると日別の明細を開きます。取消は集計に含みません。</div>
+      <div class="muted" style="margin-top:8px" data-vi="Màu tăng ca: trên 10 giờ, 20 giờ, 30 giờ. Bấm vào dòng để xem chi tiết từng ngày. Bản ghi đã hủy không tính vào tổng.">残業の色：10時間超・20時間超・30時間超。行をクリックすると日別の明細を開きます。取消は集計に含みません。</div>
     </div>
     <div class="panel" id="detailPanel" style="display:none">
       <div class="bar">
         <strong id="detailTitle"></strong>
         <span class="sp"></span>
-        <button id="addRec">記録を手入力</button>
+        <button id="addRec" data-vi="Nhập bản ghi thủ công">記録を手入力</button>
       </div>
       <div class="scroll"><table id="detailTbl"></table></div>
     </div>
@@ -112,12 +114,12 @@
   <!-- 要対応 -->
   <section data-pane="todo" style="display:none">
     <div class="panel">
-      <h3 style="margin-top:0;font-size:15px">社員からの修正の依頼</h3>
+      <h3 style="margin-top:0;font-size:15px" data-vi="Yêu cầu sửa từ nhân viên">社員からの修正の依頼</h3>
       <div class="scroll"><table id="reqTbl"></table></div>
-      <div class="muted" style="margin-top:8px">「承認」で依頼どおりに記録を直します（元の時刻と依頼理由は記録に残ります）。「却下」は理由を入れると本人の画面に表示されます。</div>
+      <div class="muted" style="margin-top:8px" data-vi="&quot;Duyệt&quot; sẽ sửa bản ghi theo yêu cầu (giờ cũ và lý do vẫn được lưu lại). &quot;Từ chối&quot; cần nhập lý do, lý do sẽ hiện trên màn hình của nhân viên.">「承認」で依頼どおりに記録を直します（元の時刻と依頼理由は記録に残ります）。「却下」は理由を入れると本人の画面に表示されます。</div>
     </div>
     <div class="panel">
-      <p style="margin-top:0">退勤漏れ・出勤漏れ、前日以前から「勤務中」のままの記録です。本人に確認して正しい時刻に直してください。</p>
+      <p style="margin-top:0" data-vi="Các bản ghi quên chấm tan làm, quên chấm vào, hoặc vẫn &quot;Đang làm việc&quot; từ hôm trước. Hãy hỏi nhân viên rồi sửa lại giờ đúng.">退勤漏れ・出勤漏れ、前日以前から「勤務中」のままの記録です。本人に確認して正しい時刻に直してください。</p>
       <div class="scroll"><table id="todoTbl"></table></div>
     </div>
   </section>
@@ -126,32 +128,32 @@
   <section data-pane="emp" style="display:none">
     <div class="panel">
       <div class="bar">
-        <button class="primary" id="empAdd">社員を追加</button>
-        <label><input type="checkbox" id="empShowRetired"> 退職者も表示</label>
+        <button class="primary" id="empAdd" data-vi="Thêm nhân viên">社員を追加</button>
+        <label><input type="checkbox" id="empShowRetired"> <span data-vi="Hiện cả người đã nghỉ">退職者も表示</span></label>
       </div>
       <div class="scroll"><table id="empTbl"></table></div>
-      <div class="muted" style="margin-top:8px">行をクリックすると編集できます。新しい社員の暗証番号は <b>1111</b> で、本人が最初のログインで自分の4桁に変えます。忘れた・ロックされたときは「編集」→「暗証番号を1111に戻す」。社員IDは使い回しません。「退職」にするとログインできなくなります（記録は残ります）。</div>
+      <div class="muted" style="margin-top:8px" data-vi="Bấm vào dòng để sửa. Mã PIN của nhân viên mới là <b>1111</b>, nhân viên tự đổi sang 4 số của mình ở lần đăng nhập đầu. Khi quên hoặc bị khóa: &quot;Sửa&quot; → &quot;Đặt lại mã PIN về 1111&quot;. Mã NV không dùng lại. Chọn &quot;Đã nghỉ&quot; thì không đăng nhập được (bản ghi vẫn còn).">行をクリックすると編集できます。新しい社員の暗証番号は <b>1111</b> で、本人が最初のログインで自分の4桁に変えます。忘れた・ロックされたときは「編集」→「暗証番号を1111に戻す」。社員IDは使い回しません。「退職」にするとログインできなくなります（記録は残ります）。</div>
     </div>
   </section>
 
   <!-- 設定 -->
   <section data-pane="set" style="display:none">
     <div class="panel">
-      <h3 style="margin-top:0;font-size:15px">勤務時間の計算</h3>
+      <h3 style="margin-top:0;font-size:15px" data-vi="Cách tính giờ làm">勤務時間の計算</h3>
       <div class="grid2" id="setForm"></div>
-      <div style="margin-top:12px"><button class="primary" id="setSave">保存</button>
-        <span class="muted">保存後の打刻から反映されます（過去の記録は修正したときに再計算）</span></div>
+      <div style="margin-top:12px"><button class="primary" id="setSave" data-vi="Lưu">保存</button>
+        <span class="muted" data-vi="Áp dụng cho lần chấm công sau khi lưu (bản ghi cũ được tính lại khi sửa)">保存後の打刻から反映されます（過去の記録は修正したときに再計算）</span></div>
     </div>
     <div class="panel">
-      <h3 style="margin-top:0;font-size:15px">ログインと管理者</h3>
+      <h3 style="margin-top:0;font-size:15px" data-vi="Đăng nhập và quản lý">ログインと管理者</h3>
       <div class="grid2" id="setForm2"></div>
-      <div style="margin-top:12px"><button class="primary" id="setSave2">保存</button>
-        <button id="myPinOpen">自分の暗証番号を変える</button></div>
+      <div style="margin-top:12px"><button class="primary" id="setSave2" data-vi="Lưu">保存</button>
+        <button id="myPinOpen" data-vi="Đổi mã PIN của tôi">自分の暗証番号を変える</button></div>
     </div>
     <div class="panel">
-      <h3 style="margin-top:0;font-size:15px">リンク</h3>
+      <h3 style="margin-top:0;font-size:15px" data-vi="Liên kết">リンク</h3>
       <div id="links" class="grid2"></div>
-      <div class="grid2" style="margin-top:6px"><div>使い方ガイド</div><div><a href="guide/admin.html" target="_blank" rel="noopener">管理画面の使い方</a>　<a href="guide/staff.html" target="_blank" rel="noopener">社員用の使い方（日越）</a></div></div>
+      <div class="grid2" style="margin-top:6px"><div data-vi="Hướng dẫn sử dụng">使い方ガイド</div><div><a href="guide/admin.html" target="_blank" rel="noopener" data-vi="Cách dùng trang quản lý (tiếng Nhật)">管理画面の使い方</a>　<a href="guide/staff.html" target="_blank" rel="noopener" data-vi="Hướng dẫn cho nhân viên (Nhật – Việt)">社員用の使い方（日越）</a></div></div>
     </div>
   </section>
 </main>
@@ -160,36 +162,36 @@
 <dialog id="dlgFix">
   <h3 id="fixTitle">記録の修正</h3>
   <div class="muted" id="fixInfo"></div>
-  <label>出勤</label><input type="datetime-local" id="fixIn">
-  <label>退勤（空欄なら勤務中のまま）</label><input type="datetime-local" id="fixOut">
-  <label>理由（必須・記録に残ります）</label><input id="fixReason" placeholder="例：退勤の押し忘れ（本人申告 18:05）">
+  <label data-vi="Giờ vào">出勤</label><input type="datetime-local" id="fixIn">
+  <label data-vi="Giờ tan làm (để trống = vẫn đang làm việc)">退勤（空欄なら勤務中のまま）</label><input type="datetime-local" id="fixOut">
+  <label data-vi="Lý do (bắt buộc, được lưu lại)">理由（必須・記録に残ります）</label><input id="fixReason" placeholder="例：退勤の押し忘れ（本人申告 18:05）" data-vi-ph="VD: quên chấm tan làm (nhân viên báo 18:05)">
   <div class="err" id="fixErr"></div>
   <div class="acts">
-    <button class="danger" id="fixCancelRec" style="margin-right:auto">この記録を取消</button>
-    <button id="fixClose">閉じる</button><button class="primary" id="fixSave">保存</button>
+    <button class="danger" id="fixCancelRec" style="margin-right:auto" data-vi="Hủy bản ghi này">この記録を取消</button>
+    <button id="fixClose" data-vi="Đóng">閉じる</button><button class="primary" id="fixSave" data-vi="Lưu">保存</button>
   </div>
 </dialog>
 
 <!-- 社員ダイアログ -->
 <dialog id="dlgEmp">
   <h3 id="empTitle">社員</h3>
-  <label>氏名</label><input id="eName">
-  <label>メール（任意・連絡用）</label><input id="eMail" type="email">
-  <label>ローマ字</label><input id="eRoma">
-  <label>所属</label><input id="eDept">
-  <label>状態</label><select id="eState"><option>在籍</option><option>退職</option></select>
-  <label style="display:flex;align-items:center;gap:8px;margin-top:14px"><input type="checkbox" id="eAdmin" style="width:auto"> 管理者（管理画面に入れる）</label>
-  <label>メモ</label><input id="eMemo">
+  <label data-vi="Họ tên">氏名</label><input id="eName">
+  <label data-vi="Email (không bắt buộc, để liên lạc)">メール（任意・連絡用）</label><input id="eMail" type="email">
+  <label data-vi="Tên viết Latinh">ローマ字</label><input id="eRoma">
+  <label data-vi="Bộ phận">所属</label><input id="eDept">
+  <label data-vi="Trạng thái">状態</label><select id="eState"><option value="在籍" data-vi="Đang làm">在籍</option><option value="退職" data-vi="Đã nghỉ">退職</option></select>
+  <label style="display:flex;align-items:center;gap:8px;margin-top:14px"><input type="checkbox" id="eAdmin" style="width:auto"> <span data-vi="Quản lý (vào được trang quản lý)">管理者（管理画面に入れる）</span></label>
+  <label data-vi="Ghi chú">メモ</label><input id="eMemo">
   <div class="err" id="empErr"></div>
-  <div class="acts"><button id="empPin" style="margin-right:auto">暗証番号を1111に戻す</button><button id="empClose">閉じる</button><button class="primary" id="empSave">保存</button></div>
+  <div class="acts"><button id="empPin" style="margin-right:auto" data-vi="Đặt lại mã PIN về 1111">暗証番号を1111に戻す</button><button id="empClose" data-vi="Đóng">閉じる</button><button class="primary" id="empSave" data-vi="Lưu">保存</button></div>
 </dialog>
 
 <!-- 自分の暗証番号の変更 -->
 <dialog id="dlgMyPin">
-  <h3 style="margin-top:0">暗証番号の変更</h3>
+  <h3 style="margin-top:0" data-vi="Đổi mã PIN">暗証番号の変更</h3>
   <div class="muted" id="myPinLead"></div>
   <div id="myPinBox"></div>
-  <div class="acts"><button id="myPinClose">閉じる</button></div>
+  <div class="acts"><button id="myPinClose" data-vi="Đóng">閉じる</button></div>
 </dialog>
 
 <!-- 暗証番号の案内（印刷用） -->
@@ -207,8 +209,8 @@
       暗証番号は人に教えないでください。/ Không cho người khác biết mã PIN.
     </div>
   </div>
-  <div class="muted" style="margin-top:12px">最初のログインで本人が自分の4桁に変えます。印刷して渡すこともできます。</div>
-  <div class="acts"><button id="pinPrint">印刷</button><button class="primary" id="pinClose">閉じる</button></div>
+  <div class="muted" style="margin-top:12px" data-vi="Nhân viên tự đổi sang 4 số ở lần đăng nhập đầu. Có thể in ra để đưa cho nhân viên.">最初のログインで本人が自分の4桁に変えます。印刷して渡すこともできます。</div>
+  <div class="acts"><button id="pinPrint" data-vi="In">印刷</button><button class="primary" id="pinClose" data-vi="Đóng">閉じる</button></div>
 </dialog>
 <style>
   @media print {
@@ -227,27 +229,74 @@
   var $ = function (id) { return document.getElementById(id); };
   var esc = APP.esc, hm = APP.minToHm;
   var TOKEN = 'dk_admin_token';
+
+  // ---------- 言語（日本語／ベトナム語）。選んだ言語はこの端末に残る ----------
+  var LANG = localStorage.getItem('dk_admin_lang') === 'vi' ? 'vi' : 'ja';
+  var VI = {
+    '通信できません：': 'Không kết nối được: ', '確認中…': 'Đang kiểm tra…',
+    '暗証番号が初期の 1111 のままです。自分だけの数字4桁に変えてください。': 'Mã PIN vẫn là 1111 ban đầu. Hãy đổi sang mã 4 số của riêng bạn.',
+    '新しい数字4桁を決めてください。': 'Hãy chọn mã PIN mới gồm 4 số.', '暗証番号を変えました': 'Đã đổi mã PIN',
+    '読み込み中…': 'Đang tải…', 'この月の記録はありません。社員は「社員」タブで登録します': 'Tháng này chưa có bản ghi. Đăng ký nhân viên ở tab "Nhân viên".',
+    '社員ID': 'Mã NV', '氏名': 'Họ tên', '所属': 'Bộ phận', '出勤日数': 'Số ngày làm', '実働合計': 'Tổng giờ làm', '残業合計': 'Tổng tăng ca',
+    '打刻漏れ': 'Quên chấm', '勤務中': 'Đang làm việc', '在籍': 'Đang làm', '退職': 'Đã nghỉ', '完了': 'Hoàn thành', '退勤漏れ': 'Quên chấm tan làm',
+    '出勤漏れ': 'Quên chấm vào', '修正済': 'Đã sửa', '手入力': 'Nhập tay', '取消': 'Đã hủy', '元 ': 'Cũ ', '修正': 'Sửa',
+    '日付': 'Ngày', '社員': 'Nhân viên', '出勤': 'Vào', '退勤': 'Tan làm', '実働': 'Giờ làm', '残業': 'Tăng ca', '状態': 'Trạng thái', '備考': 'Ghi chú',
+    'この月の記録はありません': 'Tháng này chưa có bản ghi', '対応が必要な記録はありません': 'Không có bản ghi cần xử lý',
+    '依頼日時': 'Thời gian gửi', '対象日': 'Ngày cần sửa', '今の記録': 'Bản ghi hiện tại', '希望': 'Đề nghị', '理由': 'Lý do',
+    '（記録が見つかりません）': '(Không tìm thấy bản ghi)', '記録なし（追加）': 'Chưa có bản ghi (thêm mới)', '（勤務中のまま）': '(vẫn đang làm việc)',
+    '承認': 'Duyệt', '却下': 'Từ chối', '未対応の依頼はありません': 'Không có yêu cầu chờ xử lý',
+    '依頼どおりに記録を直します。よろしいですか？': 'Sửa bản ghi theo yêu cầu. Bạn đồng ý không?', '承認して記録を直しました': 'Đã duyệt và sửa bản ghi',
+    '却下の理由（本人の画面に表示されます）': 'Lý do từ chối (sẽ hiện trên màn hình của nhân viên)', '却下しました': 'Đã từ chối',
+    '記録の修正': 'Sửa bản ghi', '記録の手入力': 'Nhập bản ghi thủ công', ' の記録を新しく追加': ' – thêm bản ghi mới',
+    '手入力は退勤も入れてください': 'Khi nhập tay, hãy nhập cả giờ tan làm', '保存しました': 'Đã lưu', '取消の理由を入れてください': 'Hãy nhập lý do hủy',
+    'この記録を取消にします（行は残り、集計から外れます）。よろしいですか？': 'Hủy bản ghi này (dòng vẫn còn nhưng không tính vào tổng). Bạn đồng ý không?',
+    '取消にしました': 'Đã hủy bản ghi',
+    'ローマ字': 'Tên Latinh', '権限': 'Quyền', '暗証番号': 'Mã PIN', 'メモ': 'Ghi chú', 'ロック中': 'Đang khóa', '未設定': 'Chưa đặt',
+    '初期 1111': 'Ban đầu 1111', '本人設定済': 'Đã tự đặt', '管理者': 'Quản lý', '編集': 'Sửa',
+    '社員が登録されていません。「社員を追加」から登録してください': 'Chưa có nhân viên. Hãy đăng ký bằng "Thêm nhân viên".',
+    ' を編集': ' – sửa', '社員を追加': 'Thêm nhân viên', ' を保存しました': ': đã lưu',
+    '始業時刻': 'Giờ bắt đầu làm', '所定労働時間(分)': 'Giờ làm quy định (phút)', '休憩(分)': 'Nghỉ giải lao (phút)',
+    '休憩が入る拘束時間(分)': 'Có mặt quá bao lâu thì trừ nghỉ (phút)', '始業前の出勤は始業から数える': 'Vào trước giờ bắt đầu thì tính từ giờ bắt đầu',
+    '日付の切替時刻': 'Giờ chuyển ngày', '管理者の社員ID': 'Mã NV quản lý',
+    '例 9:00': 'VD 9:00', '480＝8時間': '480 = 8 giờ', '360＝6時間': '360 = 6 giờ', '早出は申請制なら「はい」': 'Chọn "Có" nếu đi làm sớm phải xin phép',
+    '時。これより前の打刻は前日扱い': 'giờ. Chấm công trước giờ này tính là ngày hôm trước', 'カンマ区切り（例 K01,E05）': 'Phân cách bằng dấu phẩy (VD K01,E05)',
+    'はい': 'Có', 'いいえ': 'Không',
+    '打刻画面（社員に配るURL）': 'Màn hình chấm công (URL gửi nhân viên)', '管理画面': 'Trang quản lý', 'スプレッドシート': 'Bảng tính',
+    'Apps Script（裏側の処理）': 'Apps Script (xử lý phía sau)', 'GitHub（画面のコード）': 'GitHub (mã nguồn giao diện)', 'コピー': 'Sao chép', 'コピーしました': 'Đã sao chép'
+  };
+  function L(s) { return LANG === 'vi' && VI[s] !== undefined ? VI[s] : s; }
+  if (LANG === 'vi') {
+    document.documentElement.lang = 'vi'; document.title = 'Chấm công – Quản lý';
+    document.querySelectorAll('[data-vi]').forEach(function (el) { el.innerHTML = el.getAttribute('data-vi'); });
+    document.querySelectorAll('[data-vi-title]').forEach(function (el) { el.title = el.getAttribute('data-vi-title'); });
+    document.querySelectorAll('[data-vi-ph]').forEach(function (el) { el.placeholder = el.getAttribute('data-vi-ph'); });
+  }
+  document.querySelectorAll('.langBtn').forEach(function (b) {
+    b.textContent = LANG === 'vi' ? '日本語' : 'Tiếng Việt';
+    b.onclick = function () { localStorage.setItem('dk_admin_lang', LANG === 'vi' ? 'ja' : 'vi'); location.reload(); };
+  });
+  var EI = LANG === 'vi' ? 1 : 0;   // エラー文は [日本語, ベトナム語]
   var state = { token: sessionStorage.getItem(TOKEN) || '', name: sessionStorage.getItem('dk_admin_name') || '',
     month: null, data: null, employees: [], detailEmp: null, fixRec: null, editEmp: null };
 
   function toast(msg) { var t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(function () { t.style.display = 'none'; }, 2500); }
-  function errMsg(r) { return APP.errText(r.error)[0] + (r.field ? '：' + r.field : ''); }
+  function errMsg(r) { return APP.errText(r.error)[EI] + (r.field ? '：' + r.field : ''); }
   function call(action, extra) {
     var d = extra || {}; d.action = action; d.token = state.token;
     return APP.api(d).then(function (r) {
       if (!r.ok && (r.error === 'auth' || r.error === 'forbidden')) { logout(); throw new Error(r.error); }
       return r;
-    }).catch(function (e) { if (e.message !== 'auth' && e.message !== 'forbidden') toast('通信できません：' + e.message); throw e; });
+    }).catch(function (e) { if (e.message !== 'auth' && e.message !== 'forbidden') toast(L('通信できません：') + e.message); throw e; });
   }
 
   // ---------- ログイン ----------
   function showLogin() {
     $('login').style.display = '';
     APP.loginForm($('gbtn'), function (id, pin, done) {
-      $('lgErr').textContent = '確認中…';
+      $('lgErr').textContent = L('確認中…');
       APP.api({ action: 'login', mode: 'admin', id: id, pin: pin }).then(function (r) {
         done(r.ok);
-        if (!r.ok) { $('lgErr').textContent = APP.errOf(r)[0]; return; }
+        if (!r.ok) { $('lgErr').textContent = APP.errOf(r)[EI]; return; }
         state.token = r.token; state.name = r.name;
         sessionStorage.setItem(TOKEN, r.token); sessionStorage.setItem('dk_admin_name', r.name);
         sessionStorage.setItem('dk_admin_must', r.mustChange ? '1' : ''); sessionStorage.setItem('dk_admin_id', r.id);
@@ -273,14 +322,14 @@
 
   // ---------- 自分の暗証番号 ----------
   function openMyPin(forced) {
-    $('myPinLead').textContent = forced ? '暗証番号が初期の 1111 のままです。自分だけの数字4桁に変えてください。' : '新しい数字4桁を決めてください。';
+    $('myPinLead').textContent = L(forced ? '暗証番号が初期の 1111 のままです。自分だけの数字4桁に変えてください。' : '新しい数字4桁を決めてください。');
     $('myPinClose').style.display = forced ? 'none' : '';
     APP.pinForm($('myPinBox'), function (cur, pin, done) {
       call('changePin', { current: cur, pin: pin }).then(function (r) {
         if (!r.ok) { done(false, r.error); return; }
         done(true);
         state.token = r.token; sessionStorage.setItem(TOKEN, r.token); sessionStorage.removeItem('dk_admin_must');
-        $('dlgMyPin').close(); toast('暗証番号を変えました');
+        $('dlgMyPin').close(); toast(L('暗証番号を変えました'));
       }).catch(function () { done(false, 'network'); });
     }, forced ? '1111' : '');
     $('dlgMyPin').showModal();
@@ -312,7 +361,7 @@
   $('mMonth').onchange = function () { if ($('mMonth').value) { state.month = $('mMonth').value; loadMonth(); } };
 
   function loadMonth() {
-    $('sumTbl').innerHTML = '<tr><td class="empty">読み込み中…</td></tr>';
+    $('sumTbl').innerHTML = '<tr><td class="empty">' + L('読み込み中…') + '</td></tr>';
     return call('month', { month: state.month }).then(function (r) {
       if (!r.ok) { toast(errMsg(r)); return; }
       state.data = r; state.employees = r.employees;
@@ -346,11 +395,11 @@
 
   function renderSummary() {
     var rows = summarize();
-    if (!rows.length) { $('sumTbl').innerHTML = '<tr><td class="empty">この月の記録はありません。社員は「社員」タブで登録します</td></tr>'; return; }
-    $('sumTbl').innerHTML = '<thead><tr><th>社員ID</th><th>氏名</th><th>所属</th><th class="num">出勤日数</th><th class="num">実働合計</th><th class="num">残業合計</th><th class="num">打刻漏れ</th><th class="num">勤務中</th></tr></thead><tbody>' +
+    if (!rows.length) { $('sumTbl').innerHTML = '<tr><td class="empty">' + L('この月の記録はありません。社員は「社員」タブで登録します') + '</td></tr>'; return; }
+    $('sumTbl').innerHTML = '<thead><tr><th>' + L('社員ID') + '</th><th>' + L('氏名') + '</th><th>' + L('所属') + '</th><th class="num">' + L('出勤日数') + '</th><th class="num">' + L('実働合計') + '</th><th class="num">' + L('残業合計') + '</th><th class="num">' + L('打刻漏れ') + '</th><th class="num">' + L('勤務中') + '</th></tr></thead><tbody>' +
       rows.map(function (s) {
         return '<tr class="click' + (s.emp.id === state.detailEmp ? ' sel' : '') + '" data-emp="' + esc(s.emp.id) + '"><td>' + esc(s.emp.id) + '</td><td>' + esc(s.emp.name) +
-          (s.emp.state === '退職' ? ' <span class="muted">退職</span>' : '') + '</td><td>' + esc(s.emp.dept || '') +
+          (s.emp.state === '退職' ? ' <span class="muted">' + L('退職') + '</span>' : '') + '</td><td>' + esc(s.emp.dept || '') +
           '</td><td class="num">' + Object.keys(s.days).length + '</td><td class="num">' + hm(s.work) +
           '</td><td class="num ' + otClass(s.ot) + '">' + hm(s.ot) + '</td><td class="num">' + (s.miss ? '<span class="tag miss">' + s.miss + '</span>' : '0') +
           '</td><td class="num">' + s.open + '</td></tr>';
@@ -364,21 +413,21 @@
   }
 
   var STATE_TAG = { '完了': 'ok', '勤務中': 'work', '退勤漏れ': 'miss', '出勤漏れ': 'miss', '修正済': 'fix', '手入力': 'fix', '取消': 'cancel' };
-  function tag(s) { return '<span class="tag ' + (STATE_TAG[s] || '') + '">' + esc(s) + '</span>'; }
-  var WD = ['日', '月', '火', '水', '木', '金', '土'];
-  function dayLabel(ymd) { var p = ymd.split('-'); var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])); return Number(p[1]) + '/' + Number(p[2]) + '（' + WD[d.getDay()] + '）'; }
+  function tag(s) { return '<span class="tag ' + (STATE_TAG[s] || '') + '">' + esc(L(s)) + '</span>'; }
+  var WD = LANG === 'vi' ? ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'] : ['日', '月', '火', '水', '木', '金', '土'];
+  function dayLabel(ymd) { var p = ymd.split('-'); var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])); return LANG === 'vi' ? Number(p[2]) + '/' + Number(p[1]) + ' (' + WD[d.getDay()] + ')' : Number(p[1]) + '/' + Number(p[2]) + '（' + WD[d.getDay()] + '）'; }
   function tOnly(dt, base) { if (!dt) return ''; var d = dt.slice(0, 10), t = dt.slice(11); return d === base ? t : Number(d.slice(5, 7)) + '/' + Number(d.slice(8)) + ' ' + t; }
 
   function recRow(r, withName) {
-    var orig = r.by && (r.origIn || r.origOut) ? '<div class="muted">元 ' + esc(tOnly(r.origIn, r.date) || '--') + '〜' + esc(tOnly(r.origOut, r.date) || '--') + '</div>' : '';
+    var orig = r.by && (r.origIn || r.origOut) ? '<div class="muted">' + L('元 ') + esc(tOnly(r.origIn, r.date) || '--') + '〜' + esc(tOnly(r.origOut, r.date) || '--') + '</div>' : '';
     return '<tr><td>' + dayLabel(r.date) + '</td>' + (withName ? '<td>' + esc(r.empId) + ' ' + esc(r.name) + '</td>' : '') +
       '<td class="num">' + esc(tOnly(r.in, r.date) || '--:--') + '</td><td class="num">' + esc(tOnly(r.out, r.date) || '--:--') + orig +
       '</td><td class="num">' + hm(r.work) + '</td><td class="num">' + hm(r.ot) + '</td><td>' + tag(r.state) +
       '</td><td style="white-space:normal;min-width:160px">' + esc(r.note || '') + (r.by ? ' <span class="muted">(' + esc(r.by) + ')</span>' : '') +
-      '</td><td>' + (r.state === '取消' ? '' : '<button class="link" data-fix="' + esc(r.id) + '">修正</button>') + '</td></tr>';
+      '</td><td>' + (r.state === '取消' ? '' : '<button class="link" data-fix="' + esc(r.id) + '">' + L('修正') + '</button>') + '</td></tr>';
   }
   function recHead(withName) {
-    return '<thead><tr><th>日付</th>' + (withName ? '<th>社員</th>' : '') + '<th class="num">出勤</th><th class="num">退勤</th><th class="num">実働</th><th class="num">残業</th><th>状態</th><th>備考</th><th></th></tr></thead>';
+    return '<thead><tr><th>' + L('日付') + '</th>' + (withName ? '<th>' + L('社員') + '</th>' : '') + '<th class="num">' + L('出勤') + '</th><th class="num">' + L('退勤') + '</th><th class="num">' + L('実働') + '</th><th class="num">' + L('残業') + '</th><th>' + L('状態') + '</th><th>' + L('備考') + '</th><th></th></tr></thead>';
   }
   function bindFix(tbl, list) {
     tbl.querySelectorAll('[data-fix]').forEach(function (b) {
@@ -393,7 +442,7 @@
     $('detailPanel').style.display = '';
     $('detailTitle').textContent = state.month + '　' + emp.id + ' ' + emp.name;
     $('detailTbl').innerHTML = recs.length ? recHead(false) + '<tbody>' + recs.map(function (r) { return recRow(r, false); }).join('') + '</tbody>'
-      : '<tr><td class="empty">この月の記録はありません</td></tr>';
+      : '<tr><td class="empty">' + L('この月の記録はありません') + '</td></tr>';
     bindFix($('detailTbl'), recs);
   }
 
@@ -412,31 +461,31 @@
     var c = $('todoCount'); c.style.display = n ? '' : 'none'; c.textContent = n;
     renderRequests(reqs);
     $('todoTbl').innerHTML = list.length ? recHead(true) + '<tbody>' + list.map(function (r) { return recRow(r, true); }).join('') + '</tbody>'
-      : '<tr><td class="empty">対応が必要な記録はありません</td></tr>';
+      : '<tr><td class="empty">' + L('対応が必要な記録はありません') + '</td></tr>';
     bindFix($('todoTbl'), list);
   }
 
   // ---------- 社員からの修正の依頼 ----------
   function renderRequests(reqs) {
-    $('reqTbl').innerHTML = reqs.length ? '<thead><tr><th>依頼日時</th><th>社員</th><th>対象日</th><th>今の記録</th><th>希望</th><th>理由</th><th></th></tr></thead><tbody>' +
+    $('reqTbl').innerHTML = reqs.length ? '<thead><tr><th>' + L('依頼日時') + '</th><th>' + L('社員') + '</th><th>' + L('対象日') + '</th><th>' + L('今の記録') + '</th><th>' + L('希望') + '</th><th>' + L('理由') + '</th><th></th></tr></thead><tbody>' +
       reqs.slice().reverse().map(function (q) {
         var r = q.cur || null;   // 依頼の対象になっている今の記録（サーバーが付けて返す）
-        var now = q.recordId ? (r ? esc(tOnly(r.in, r.date) || '--:--') + '〜' + esc(tOnly(r.out, r.date) || '--:--') + ' ' + tag(r.state) : '<span class="muted">（記録が見つかりません）</span>') : '<span class="muted">記録なし（追加）</span>';
+        var now = q.recordId ? (r ? esc(tOnly(r.in, r.date) || '--:--') + '〜' + esc(tOnly(r.out, r.date) || '--:--') + ' ' + tag(r.state) : '<span class="muted">' + L('（記録が見つかりません）') + '</span>') : '<span class="muted">' + L('記録なし（追加）') + '</span>';
         return '<tr><td>' + esc(q.at) + '</td><td>' + esc(q.empId) + ' ' + esc(q.name) + '</td><td>' + dayLabel(q.date) + '</td><td>' + now +
-          '</td><td class="num"><b>' + esc(tOnly(q.in, q.date)) + '〜' + esc(tOnly(q.out, q.date) || '（勤務中のまま）') + '</b></td><td style="white-space:normal;min-width:160px">' + esc(q.reason) +
-          '</td><td><button class="primary" data-ok="' + esc(q.id) + '">承認</button> <button class="danger" data-ng="' + esc(q.id) + '">却下</button></td></tr>';
-      }).join('') + '</tbody>' : '<tr><td class="empty">未対応の依頼はありません</td></tr>';
+          '</td><td class="num"><b>' + esc(tOnly(q.in, q.date)) + '〜' + esc(tOnly(q.out, q.date) || L('（勤務中のまま）')) + '</b></td><td style="white-space:normal;min-width:160px">' + esc(q.reason) +
+          '</td><td><button class="primary" data-ok="' + esc(q.id) + '">' + L('承認') + '</button> <button class="danger" data-ng="' + esc(q.id) + '">' + L('却下') + '</button></td></tr>';
+      }).join('') + '</tbody>' : '<tr><td class="empty">' + L('未対応の依頼はありません') + '</td></tr>';
     $('reqTbl').querySelectorAll('[data-ok]').forEach(function (b) {
       b.onclick = function () {
-        if (!confirm('依頼どおりに記録を直します。よろしいですか？')) return;
-        call('resolveRequest', { id: b.dataset.ok, approve: true }).then(function (r) { toast(r.ok ? '承認して記録を直しました' : errMsg(r)); if (r.ok) loadMonth(); });
+        if (!confirm(L('依頼どおりに記録を直します。よろしいですか？'))) return;
+        call('resolveRequest', { id: b.dataset.ok, approve: true }).then(function (r) { toast(r.ok ? L('承認して記録を直しました') : errMsg(r)); if (r.ok) loadMonth(); });
       };
     });
     $('reqTbl').querySelectorAll('[data-ng]').forEach(function (b) {
       b.onclick = function () {
-        var why = prompt('却下の理由（本人の画面に表示されます）');
+        var why = prompt(L('却下の理由（本人の画面に表示されます）'));
         if (!why) return;
-        call('resolveRequest', { id: b.dataset.ng, approve: false, note: why }).then(function (r) { toast(r.ok ? '却下しました' : errMsg(r)); if (r.ok) loadMonth(); });
+        call('resolveRequest', { id: b.dataset.ng, approve: false, note: why }).then(function (r) { toast(r.ok ? L('却下しました') : errMsg(r)); if (r.ok) loadMonth(); });
       };
     });
   }
@@ -446,9 +495,9 @@
   function fromLocal(v) { return v ? v.replace('T', ' ').slice(0, 16) : ''; }
   function openFix(r) {
     state.fixRec = r;
-    $('fixTitle').textContent = r ? '記録の修正' : '記録の手入力';
+    $('fixTitle').textContent = L(r ? '記録の修正' : '記録の手入力');
     var emp = state.detailEmp && state.data.employees.filter(function (e) { return e.id === state.detailEmp; })[0];
-    $('fixInfo').textContent = r ? (r.empId + ' ' + r.name + '／' + dayLabel(r.date) + '／' + r.state) : ((emp ? emp.id + ' ' + emp.name : '') + ' の記録を新しく追加');
+    $('fixInfo').textContent = r ? (r.empId + ' ' + r.name + '／' + dayLabel(r.date) + '／' + L(r.state)) : ((emp ? emp.id + ' ' + emp.name : '') + L(' の記録を新しく追加'));
     $('fixIn').value = r ? toLocal(r.in) : '';
     $('fixOut').value = r ? toLocal(r.out) : '';
     if (r && !r.in) $('fixIn').value = r.date + 'T09:00';
@@ -463,20 +512,20 @@
     var r = state.fixRec, p;
     if (r) p = call('fix', { id: r.id, in: fromLocal($('fixIn').value), out: fromLocal($('fixOut').value), reason: $('fixReason').value });
     else {
-      if (!$('fixOut').value) { $('fixErr').textContent = '手入力は退勤も入れてください'; return; }
+      if (!$('fixOut').value) { $('fixErr').textContent = L('手入力は退勤も入れてください'); return; }
       p = call('addRecord', { empId: state.detailEmp, in: fromLocal($('fixIn').value), out: fromLocal($('fixOut').value), reason: $('fixReason').value });
     }
     p.then(function (res) {
       if (!res.ok) { $('fixErr').textContent = errMsg(res); return; }
-      $('dlgFix').close(); toast('保存しました'); loadMonth();
+      $('dlgFix').close(); toast(L('保存しました')); loadMonth();
     });
   };
   $('fixCancelRec').onclick = function () {
-    if (!$('fixReason').value.trim()) { $('fixErr').textContent = '取消の理由を入れてください'; return; }
-    if (!confirm('この記録を取消にします（行は残り、集計から外れます）。よろしいですか？')) return;
+    if (!$('fixReason').value.trim()) { $('fixErr').textContent = L('取消の理由を入れてください'); return; }
+    if (!confirm(L('この記録を取消にします（行は残り、集計から外れます）。よろしいですか？'))) return;
     call('cancelRecord', { id: state.fixRec.id, reason: $('fixReason').value }).then(function (res) {
       if (!res.ok) { $('fixErr').textContent = errMsg(res); return; }
-      $('dlgFix').close(); toast('取消にしました'); loadMonth();
+      $('dlgFix').close(); toast(L('取消にしました')); loadMonth();
     });
   };
 
@@ -504,19 +553,19 @@
   function renderEmployees() {
     var show = $('empShowRetired').checked;
     var list = state.employees.filter(function (e) { return show || e.state !== '退職'; });
-    $('empTbl').innerHTML = list.length ? '<thead><tr><th>社員ID</th><th>氏名</th><th>ローマ字</th><th>所属</th><th>状態</th><th>権限</th><th>暗証番号</th><th>メモ</th><th></th></tr></thead><tbody>' +
+    $('empTbl').innerHTML = list.length ? '<thead><tr>' + ['社員ID', '氏名', 'ローマ字', '所属', '状態', '権限', '暗証番号', 'メモ', ''].map(function (h) { return '<th>' + L(h) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       list.map(function (e) {
-        var pinTag = e.locked ? '<span class="tag miss">ロック中</span>' : !e.hasPin ? '<span class="tag miss">未設定</span>' : e.pinInitial ? '<span class="tag fix">初期 1111</span>' : '本人設定済';
+        var pinTag = e.locked ? '<span class="tag miss">' + L('ロック中') + '</span>' : !e.hasPin ? '<span class="tag miss">' + L('未設定') + '</span>' : e.pinInitial ? '<span class="tag fix">' + L('初期 1111') + '</span>' : L('本人設定済');
         return '<tr class="click" data-edit="' + esc(e.id) + '"><td>' + esc(e.id) + '</td><td>' + esc(e.name) + '</td><td>' + esc(e.roma) + '</td><td>' + esc(e.dept) +
-          '</td><td>' + esc(e.state) + '</td><td>' + (e.admin ? '<span class="tag work">管理者</span>' : '') + '</td><td>' + pinTag + '</td><td>' + esc(e.memo) + '</td><td><button class="link">編集</button></td></tr>';
-      }).join('') + '</tbody>' : '<tr><td class="empty">社員が登録されていません。「社員を追加」から登録してください</td></tr>';
+          '</td><td>' + esc(L(e.state)) + '</td><td>' + (e.admin ? '<span class="tag work">' + L('管理者') + '</span>' : '') + '</td><td>' + pinTag + '</td><td>' + esc(e.memo) + '</td><td><button class="link">' + L('編集') + '</button></td></tr>';
+      }).join('') + '</tbody>' : '<tr><td class="empty">' + L('社員が登録されていません。「社員を追加」から登録してください') + '</td></tr>';
     $('empTbl').querySelectorAll('[data-edit]').forEach(function (b) {
       b.onclick = function () { openEmp(state.employees.filter(function (e) { return e.id === b.dataset.edit; })[0]); };
     });
   }
   function openEmp(e) {
     state.editEmp = e || null;
-    $('empTitle').textContent = e ? e.id + ' を編集' : '社員を追加';
+    $('empTitle').textContent = e ? e.id + L(' を編集') : L('社員を追加');
     $('eName').value = e ? e.name : ''; $('eMail').value = e ? e.email : ''; $('eRoma').value = e ? e.roma : '';
     $('eDept').value = e ? e.dept : ''; $('eState').value = e ? e.state : '在籍'; $('eMemo').value = e ? e.memo : '';
     $('eState').disabled = !e; $('empErr').textContent = '';
@@ -532,15 +581,16 @@
     call('saveEmployee', { employee: e }).then(function (r) {
       if (!r.ok) { $('empErr').textContent = errMsg(r); return; }
       $('dlgEmp').close(); loadEmployees();
-      if (r.pin) showPin(r.id, e.name, r.pin); else toast(r.id + ' を保存しました');
+      if (r.pin) showPin(r.id, e.name, r.pin); else toast(r.id + L(' を保存しました'));
     });
   };
   $('empPin').onclick = function () {
     var e = state.editEmp;
-    if (!confirm(e.id + ' ' + e.name + ' の暗証番号を 1111 に戻します。\n本人は次のログインで新しい番号を決めます。ログイン中のスマホは使えなくなります。よろしいですか？')) return;
+    if (!confirm(LANG === 'vi' ? 'Đặt lại mã PIN của ' + e.id + ' ' + e.name + ' về 1111.\nNhân viên sẽ chọn mã mới ở lần đăng nhập sau. Điện thoại đang đăng nhập sẽ bị đăng xuất. Bạn đồng ý không?'
+      : e.id + ' ' + e.name + ' の暗証番号を 1111 に戻します。\n本人は次のログインで新しい番号を決めます。ログイン中のスマホは使えなくなります。よろしいですか？')) return;
     call('issuePin', { id: e.id }).then(function (r) {
       if (!r.ok) { $('empErr').textContent = errMsg(r); return; }
-      $('dlgEmp').close(); loadEmployees(); toast(r.id + ' の暗証番号を 1111 に戻しました');
+      $('dlgEmp').close(); loadEmployees(); toast(LANG === 'vi' ? 'Đã đặt lại mã PIN của ' + r.id + ' về 1111' : r.id + ' の暗証番号を 1111 に戻しました');
     });
   };
 
@@ -566,9 +616,9 @@
   function field(k, i, v, prefix) {
     var id = prefix + i;
     var input = k[1] === 'select'
-      ? '<select id="' + id + '"><option' + (v !== 'いいえ' ? ' selected' : '') + '>はい</option><option' + (v === 'いいえ' ? ' selected' : '') + '>いいえ</option></select>'
+      ? '<select id="' + id + '"><option value="はい"' + (v !== 'いいえ' ? ' selected' : '') + '>' + L('はい') + '</option><option value="いいえ"' + (v === 'いいえ' ? ' selected' : '') + '>' + L('いいえ') + '</option></select>'
       : '<input id="' + id + '" type="' + (k[1] === 'wide' ? 'text' : k[1]) + '" value="' + esc(v) + '" style="width:' + (k[1] === 'wide' ? '100%' : '120px') + '">';
-    return '<div>' + esc(k[0]) + '</div><div>' + input + (k[2] ? ' <span class="muted">' + esc(k[2]) + '</span>' : '') + '</div>';
+    return '<div>' + esc(L(k[0])) + '</div><div>' + input + (k[2] ? ' <span class="muted">' + esc(L(k[2])) + '</span>' : '') + '</div>';
   }
   function loadSettings() {
     call('getSettings').then(function (r) {
@@ -584,17 +634,17 @@
         ['GitHub（画面のコード）', 'https://github.com/vtj-tokuoka-cmyk/kintai-dakoku']
       ];
       $('links').innerHTML = L.filter(function (x) { return x[1]; }).map(function (x) {
-        return '<div>' + esc(x[0]) + '</div><div style="word-break:break-all"><a href="' + esc(x[1]) + '" target="_blank" rel="noopener">' + esc(x[1]) + '</a>' +
-          ' <button class="link" data-copy="' + esc(x[1]) + '">コピー</button></div>';
+        return '<div>' + esc(L(x[0])) + '</div><div style="word-break:break-all"><a href="' + esc(x[1]) + '" target="_blank" rel="noopener">' + esc(x[1]) + '</a>' +
+          ' <button class="link" data-copy="' + esc(x[1]) + '">' + L('コピー') + '</button></div>';
       }).join('');
       $('links').querySelectorAll('[data-copy]').forEach(function (b) {
-        b.onclick = function () { navigator.clipboard.writeText(b.dataset.copy).then(function () { toast('コピーしました'); }); };
+        b.onclick = function () { navigator.clipboard.writeText(b.dataset.copy).then(function () { toast(L('コピーしました')); }); };
       });
     });
   }
   function saveSet(list, prefix) {
     var o = {}; list.forEach(function (k, i) { o[k[0]] = $(prefix + i).value; });
-    call('saveSettings', { settings: o }).then(function (r) { toast(r.ok ? '保存しました' : errMsg(r)); });
+    call('saveSettings', { settings: o }).then(function (r) { toast(r.ok ? L('保存しました') : errMsg(r)); });
   }
   $('setSave').onclick = function () { saveSet(SET1, 's1_'); };
   $('setSave2').onclick = function () { saveSet(SET2, 's2_'); };
